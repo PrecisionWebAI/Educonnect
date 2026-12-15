@@ -949,6 +949,46 @@ def test_recorded_by_is_always_the_last_person_who_changed_the_day(seeded):
     assert (row.status, row.marked_by) == ("present", "Admin Two")
 
 
+def test_choosing_not_marked_takes_a_recorded_day_back_and_audits_it(seeded):
+    service.mark_bulk(
+        seeded.session,
+        _bulk(seeded, [(seeded.one, "present"), (seeded.two, "absent")]),
+        seeded.principal,
+    )
+
+    # Only Teacher One goes back to "not marked"; Teacher Two keeps their mark.
+    register = service.mark_bulk(
+        seeded.session,
+        AttendanceBulkIn(
+            date=DAY,
+            records=[{"employee_id": seeded.one.id, "status": "not_marked"}],
+        ),
+        seeded.principal,
+    )
+
+    assert _row(register, seeded.one).status == "not_marked"
+    assert _row(register, seeded.one).record_id is None
+    assert _row(register, seeded.two).status == "absent"
+    assert (register.present, register.absent, register.not_marked) == (0, 1, 3)
+    deleted = [row for row in _audits(seeded.session) if row.action == "deleted"]
+    assert len(deleted) == 1
+    assert "Present" in deleted[0].summary and "Not Marked" in deleted[0].summary
+
+
+def test_choosing_not_marked_for_a_day_nobody_recorded_changes_nothing(seeded):
+    register = service.mark_bulk(
+        seeded.session,
+        AttendanceBulkIn(
+            date=DAY,
+            records=[{"employee_id": seeded.one.id, "status": "not_marked"}],
+        ),
+        seeded.principal,
+    )
+
+    assert _row(register, seeded.one).status == "not_marked"
+    assert [row for row in _audits(seeded.session) if row.action == "deleted"] == []
+
+
 def test_mark_all_present_works_with_non_teaching_staff_on_the_roll(seeded):
     """The register lists everybody; bulk used to check the teaching roll only (a 404)."""
     _, accountant = _person(

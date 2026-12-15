@@ -356,6 +356,21 @@ def mark_bulk(
 
     for record in payload.records:
         employee = on_roll[record.employee_id]
+        if record.status == labels.NOT_MARKED:
+            # "Not marked": take the day back. Nothing recorded means nothing to undo.
+            removed = repository.remove(session, employee_id=employee.id, day=payload.date)
+            if removed is not None:
+                record_audit(
+                    session,
+                    employee_id=employee.id,
+                    section="attendance",
+                    action="deleted",
+                    row_id=removed.id,
+                    summary=_audit_summary(payload.date, removed.status, labels.NOT_MARKED),
+                    user=user,
+                    commit=False,
+                )
+            continue
         row, created, previous_status, previous_remarks = repository.upsert(
             session,
             employee_id=employee.id,

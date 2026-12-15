@@ -103,6 +103,20 @@ def staff_leave_on(session: Session, *, on_date: date) -> dict[UUID, str]:
 # --- writes ----------------------------------------------------------------
 
 
+def remove(
+    session: Session, *, employee_id: UUID, day: date
+) -> StaffAttendanceRecord | None:
+    """Take one person's day back to "not marked": the row is deleted, and returned.
+
+    `None` when there was nothing recorded. The row it returns still carries the status it
+    had, so the caller can word its audit line ("Present -> Not Marked") without a lookup.
+    """
+    row = on_date(session, employee_id=employee_id, on_date=day)
+    if row is not None:
+        session.delete(row)
+    return row
+
+
 def upsert(
     session: Session,
     *,
