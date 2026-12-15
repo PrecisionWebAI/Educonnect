@@ -24,12 +24,18 @@ from app.core.text import CanonicalRequest
 #: so the request body is refused at the edge rather than in the service.
 MarkableStatus = Literal["present", "absent", "half_day"]
 
+#: What one row of a **bulk** save may say: a status to record, or `not_marked` to take a
+#: recorded day back (the register's "Not marked" choice). It is not a stored status - it
+#: removes the row, leaving the day exactly as if nobody had marked it - and is only offered
+#: here, never for a person's own mark.
+BulkStatus = Literal["present", "absent", "half_day", "not_marked"]
+
 
 class AttendanceMarkIn(BaseModel):
     """One person's day, inside a bulk payload."""
 
     employee_id: UUID
-    status: MarkableStatus
+    status: BulkStatus
     #: The office's own words. Prose, so it keeps its case.
     remarks: str | None = Field(default=None, max_length=200)
 

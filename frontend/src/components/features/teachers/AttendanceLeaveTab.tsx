@@ -56,6 +56,9 @@ function updatedAtLabel(value: string): string {
     });
 }
 
+/** The dropdown's way back: a recorded day set to "Not marked" is removed when saved. */
+const NOT_MARKED_OPTION = { value: "not_marked", label: "Not marked" } as const;
+
 /** The three words a caller may record (the server refuses anything else). */
 const MARK_OPTIONS = [
     { value: "present", label: "Present" },
@@ -144,17 +147,19 @@ export default function AttendanceLeaveTab({
             : register.rows.find((row) => row.employeeId === register.ownEmployeeId);
     const myDayDone = mine !== undefined && (mine.isMarked || mine.status === "on_leave");
 
-    async function markAllPresent() {
+    /**
+     * "Mark All Present" only **fills the dropdowns** with Present for everybody not marked
+     * yet - nothing is written. The rows say "Unsaved", the cards stay as they are, and
+     * "Save all" is what records them.
+     */
+    function markAllPresent() {
         if (closed || unmarked.length === 0) return;
-        const done = await a.mark(
-            unmarked.map((row) => ({ employeeId: row.employeeId, status: "present" })),
-        );
-        // The cards and the table above are refetched before this returns, so they already
-        // show the new counts; the toast just says what happened.
-        if (done) toast.push("success", `${unmarked.length} marked present for ${date}.`);
+        const values = { ...draft };
+        for (const row of unmarked) values[row.employeeId] = "present";
+        setDraftState({ date, values });
     }
 
-    /** "Mark my attendance": the caller's own day, then the cards and the table refresh. */
+    /** "Mark my attendance" (a person who can only mark themselves): their own day, saved at once. */
     async function markMine() {
         const done = await a.markSelf(date);
         if (done) toast.push("success", `Your attendance is marked present for ${date}.`);
@@ -173,12 +178,12 @@ export default function AttendanceLeaveTab({
     const draftCount = Object.keys(draft).length;
 
     function chooseStatus(row: StaffAttendanceRow, value: string) {
-        const mark = MARK_OPTIONS.find((option) => option.value === value);
+        const mark = [...MARK_OPTIONS, NOT_MARKED_OPTION].find((option) => option.value === value);
         if (mark === undefined) return;
         setDraftState({ date, values: withDraftValue(draft, row, mark.value) });
     }
 
-    /** "Save attendance": every drafted change in one call, then the cards move. */
+    /** "Save all": every drafted change - and only those people - in one call, then the cards move. */
     async function saveDraft() {
         const entries = draftEntries(register?.rows ?? [], draft);
         if (entries.length === 0) return;
@@ -232,7 +237,7 @@ export default function AttendanceLeaveTab({
                 ) : (
                     <Select
                         aria-label={`Status for ${row.name}`}
-                        value={draft[row.employeeId] ?? (row.isMarked ? row.status : "")}
+                        value={draft[row.employeeId] ?? (row.isMarked ? row.status : "not_marked")}
                         disabled={
                             row.status === "on_leave" ||
                             (closed && !row.isMarked) ||
@@ -240,9 +245,7 @@ export default function AttendanceLeaveTab({
                         }
                         onChange={(event) => chooseStatus(row, event.target.value)}
                     >
-                        <option value="" disabled>
-                            Not marked
-                        </option>
+                        <option value={NOT_MARKED_OPTION.value}>{NOT_MARKED_OPTION.label}</option>
                         {MARK_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
                                 {option.label}
@@ -373,43 +376,57 @@ export default function AttendanceLeaveTab({
                                 </option>
                             ))}
                         </Select>
-                        {canMark && draftCount > 0 && (
+                        {canMark && (
                             <>
+                                {/* One button, two jobs: "Mark All Present" fills the dropdowns, and
+                                    once there is anything unsaved the same button becomes "Reset",
+                                    which undoes it all and goes back to what is really saved. */}
+                                {draftCount > 0 ? (
+                                    <Button
+                                        variant="outline"
+                                        disabled={a.busy !== null}
+                                        title="Undo all unsaved changes and start again"
+                                        onClick={() => setDraftState({ date, values: {} })}
+                                    >
+                                        Reset
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        variant="outline"
+                                        disabled={
+                                            closed || unmarked.length === 0 || a.busy !== null
+                                        }
+                                        title={
+                                            closed
+                                                ? "The school is closed this day"
+                                                : unmarked.length === 0
+                                                  ? "Everybody is already marked"
+                                                  : `Set the ${unmarked.length} not yet marked to Present (press Save all to save)`
+                                        }
+                                        onClick={markAllPresent}
+                                    >
+                                        Mark All Present
+                                    </Button>
+                                )}
                                 <Button
                                     loading={a.busy === "mark"}
+                                    disabled={draftCount === 0}
+                                    title={
+                                        draftCount === 0
+                                            ? "Change a status below, then save"
+                                            : `Save the ${draftCount} change${draftCount === 1 ? "" : "s"} below`
+                                    }
                                     onClick={() => void saveDraft()}
                                 >
-                                    {`Save attendance (${draftCount})`}
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    disabled={a.busy !== null}
-                                    onClick={() => setDraftState({ date, values: {} })}
-                                >
-                                    Discard
+                                    {draftCount > 0 ? `Save all (${draftCount})` : "Save all"}
                                 </Button>
                             </>
                         )}
-                        {canMark && (
-                            <Button
-                                loading={a.busy === "mark"}
-                                disabled={closed || unmarked.length === 0}
-                                title={
-                                    closed
-                                        ? "The school is closed this day"
-                                        : unmarked.length === 0
-                                          ? "Everybody is already marked"
-                                          : `Mark the ${unmarked.length} not yet marked as present`
-                                }
-                                onClick={() => void markAllPresent()}
-                            >
-                                Mark All Present
-                            </Button>
-                        )}
-                        {/* Your own day: `staff_attendance.self`, not the office's
-                            `mark`. The server takes the person from the token, so
-                            this button cannot mark anybody else. */}
-                        {canMarkSelf && (
+                        {/* A person who may only mark their own day (`staff_attendance.self`):
+                            they have no register to edit, so this records them at once. The
+                            server takes the person from the token, so it cannot mark anybody
+                            else. Everybody who can edit the register marks themselves in it. */}
+                        {canMarkSelf && !canMark && (
                             <Button
                                 loading={a.busy === "self"}
                                 disabled={closed || myDayDone}
@@ -447,8 +464,7 @@ export default function AttendanceLeaveTab({
                             </Badge>
                             <span className="text-muted-foreground">
                                 The summary above shows saved attendance only. Select{" "}
-                                <b className="text-foreground">Save attendance</b> to apply these
-                                changes.
+                                <b className="text-foreground">Save all</b> to apply these changes.
                             </span>
                         </div>
                     )}

@@ -143,7 +143,8 @@ export async function getAttendanceRegister(
 
 export interface StaffAttendanceEntry {
     employeeId: string;
-    status: StaffAttendanceMark;
+    /** `not_marked` takes a recorded day back (the record is removed); the rest are recorded. */
+    status: StaffAttendanceMark | "not_marked";
     remarks?: string | null;
 }
 

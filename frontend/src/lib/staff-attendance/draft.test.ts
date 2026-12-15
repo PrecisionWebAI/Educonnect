@@ -19,6 +19,15 @@ test("an unmarked person has no saved value, so any choice is a draft", () => {
     assert.deepEqual(draft, { b: "present" });
 });
 
+test("Not marked is a choice too: it takes a saved day back, and is no change on an empty one", () => {
+    // A recorded day set to "Not marked" is a draft (saving removes the record) ...
+    assert.deepEqual(withDraftValue({}, marked, "not_marked"), { a: "not_marked" });
+    // ... and picking Present again after that is back to what is saved.
+    assert.deepEqual(withDraftValue({ a: "not_marked" }, marked, "present"), {});
+    // Nobody recorded the day: "Not marked" is what is saved already.
+    assert.deepEqual(withDraftValue({ b: "present" }, unmarked, "not_marked"), {});
+});
+
 test("the draft never mutates the one it was given", () => {
     const before: Draft = { a: "absent" };
     withDraftValue(before, unmarked, "half_day");
