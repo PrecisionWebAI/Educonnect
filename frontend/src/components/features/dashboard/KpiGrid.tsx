@@ -10,26 +10,30 @@ import { Card } from "@/components/tremor/Card";
 
 const KPI_ICONS: Record<string, IconName> = {
     "Total Students": "groups",
-    "Attendance Today": "attendance",
+    "Total Staff": "guardian",
+    "Today's Attendance": "attendance",
     "Avg. Marks (Term 1)": "trending",
     "Fees Collected": "wallet",
-    "Pending Approvals": "edit",
-    "Open Tickets": "warning",
+    "Pending Fees": "warning",
 };
 
 const KPI_ACCENTS: Record<string, string> = {
     "Total Students": "dashboard-kpi--teal",
-    "Attendance Today": "dashboard-kpi--mint",
+    "Total Staff": "dashboard-kpi--forest",
+    "Today's Attendance": "dashboard-kpi--mint",
     "Fees Collected": "dashboard-kpi--amber",
+    "Pending Fees": "dashboard-kpi--coral",
     "Avg. Marks (Term 1)": "dashboard-kpi--forest",
 };
 
 export default function KpiGrid({ kpis }: { kpis: DashboardData["kpis"] }) {
+    // The order of the cards: students, staff, attendance, then the two fee cards.
     const priority = [
         "Total Students",
-        "Attendance Today",
+        "Total Staff",
+        "Today's Attendance",
         "Fees Collected",
-        "Avg. Marks (Term 1)",
+        "Pending Fees",
     ];
     const ordered = [...kpis].sort((a, b) => {
         const aPriority = priority.indexOf(a.label);
@@ -39,12 +43,12 @@ export default function KpiGrid({ kpis }: { kpis: DashboardData["kpis"] }) {
             (bPriority < 0 ? priority.length : bPriority)
         );
     });
-    const headlineKpis = ordered.slice(0, 4);
-    const additionalKpis = ordered.slice(4);
+    // Only these cards: the "Needs attention" strip that listed the rest is gone.
+    const headlineKpis = ordered.slice(0, priority.length);
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
                 {headlineKpis.map((k) => (
                     <Card
                         key={k.label}
@@ -69,37 +73,10 @@ export default function KpiGrid({ kpis }: { kpis: DashboardData["kpis"] }) {
                                 </Badge>
                             )}
                         </div>
+                        {k.hint && <p className="text-muted-foreground mt-1 text-xs">{k.hint}</p>}
                     </Card>
                 ))}
             </div>
-
-            {additionalKpis.length > 0 && (
-                <section
-                    aria-label="Needs attention"
-                    className="dashboard-glass-surface grid grid-cols-1 gap-x-8 gap-y-3 rounded-xl border px-5 py-4 sm:grid-cols-[auto_1fr]"
-                >
-                    <h2 className="text-foreground text-sm font-semibold">Needs attention</h2>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {additionalKpis.map((k) => (
-                            <div
-                                key={k.label}
-                                className="flex items-center justify-between gap-3 text-sm"
-                            >
-                                <span className="text-muted-foreground">{k.label}</span>
-                                <span className="flex items-center gap-2">
-                                    <span className="text-foreground font-semibold">{k.value}</span>
-                                    {k.delta !== 0 && (
-                                        <span className="text-muted-foreground text-xs">
-                                            {k.delta > 0 ? "+" : "-"}
-                                            {Math.abs(k.delta).toFixed(1)}%
-                                        </span>
-                                    )}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            )}
         </div>
     );
 }

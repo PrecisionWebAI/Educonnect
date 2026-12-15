@@ -5,19 +5,21 @@ The main board returned invented KPIs ("1,284 students", "93.1% attendance",
 and three notices. All of that is now read from the real tables:
 
   * Total Students        - `Student`
-  * Attendance Today      - `attendancerecord` (today's present / total)
+  * Total Staff           - `employee` (on the roll: not left, not deactivated)
+  * Today's Attendance    - `attendancerecord` (today's present / total)
   * Fees Collected        - `feetransaction`
-  * Pending Approvals     - `leaverequest` (Pending)
-  * Open Tickets          - `supportticket` (not Resolved)
+  * Pending Fees          - students who owe more than they have paid
   * Notices               - `notification` (the signed-in user's own)
 
 The trend / class-report / upcoming panels have no source table yet, so they
 return empty lists instead of invented rows - an empty chart beats a fake one.
 """
 
+import math
+from decimal import Decimal
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlmodel import Session, select
 
 from app.core.formatting import stamp
@@ -25,14 +27,31 @@ from app.domains.academic.classroom.attendance.models import (
     AttendanceRecord,
     AttendanceStatus,
 )
+from app.domains.academic.classroom.academics.models import ClassName, Classroom, Section
+from app.domains.academic.classroom.labels import labels_by_section
 from app.domains.academic.classroom.students.models import Student
+from app.domains.admin.settings import year_scope
 from app.domains.admin.users.models import User
 from app.domains.finance.fees.models import FeeTransaction
+from app.domains.operations.fees_structure.models import FeeStructure
+from app.domains.people.staff.models import Employee
 from app.domains.main.notifications.models import Notification
 from app.domains.services.leave.models import LeaveRequest
 from app.domains.services.tickets.models import SupportTicket
 
 from .schemas import (
+    ClassAttendanceItem,
+    SectionToppers,
+    TopStudentItem,
+    TopStudents,
+    CourseCompletionItem,
+    ClassCollectionItem,
+    FeeCollectionOverview,
+    FeeDueItem,
+    StaffAttendanceOverview,
+    StaffAttendanceSummary,
+    TeacherWorkloadItem,
+    UpcomingItem,
     AccountantSummary,
     ApprovalItem,
     DashboardData,
@@ -45,6 +64,440 @@ from .schemas import (
 
 def _count(session: Session, model) -> int:
     return session.exec(select(func.count()).select_from(model)).one()
+
+
+def _staff_on_the_roll(session: Session) -> int:
+    """Everybody currently on the school's staff roll - teaching or not.
+
+    Somebody who has left, or whose login was deactivated, is history and not counted.
+    """
+    return session.exec(
+        select(func.count())
+        .select_from(Employee)
+        .where(Employee.left_on.is_(None), Employee.deactivated_at.is_(None))
+    ).one()
+
+
+def _fee_dues(session: Session, today: date) -> list[FeeDueItem]:
+    """Students who owe fees, the longest-overdue first.
+
+    **What is owed so far** is read from the *published* (`Active`) fee heads of the
+    student's class for the current year, counted up to today: a monthly head once for
+    every month since the session began, a term head once for every four months begun,
+    a yearly or one-time head once. What the student has paid is the sum of their
+    recorded payments. Only students placed in a class can owe (the fee card is the
+    class's); a `Draft` card is not yet a bill.
+
+    **Months pending** is the shortfall in months of the class's fees: the amount still
+    due divided by the class's monthly rate (a year of fees / 12), rounded up and never
+    more than the months elapsed. It is an estimate - payments are not tied to a month.
+    """
+    bounds = year_scope.year_bounds(session)
+    months = 1
+    if bounds is not None:
+        start = bounds[0]
+        months = max(1, min(12, (today.year - start.year) * 12 + today.month - start.month + 1))
+
+    due_by_class: dict = {}
+    yearly_by_class: dict = {}
+    for class_id, frequency, amount in session.exec(
+        year_scope.by_year_column(
+            session,
+            select(FeeStructure.class_id, FeeStructure.frequency, FeeStructure.amount).where(
+                FeeStructure.status == "Active"
+            ),
+            FeeStructure.academic_year_id,
+            include_null=True,
+        )
+    ).all():
+        amount = float(amount or 0)
+        if frequency == "monthly":
+            due, per_year = amount * months, amount * 12
+        elif frequency == "term":
+            due, per_year = amount * (-(-months // 4)), amount * 3
+        else:
+            due, per_year = amount, amount
+        due_by_class[class_id] = due_by_class.get(class_id, 0.0) + due
+        yearly_by_class[class_id] = yearly_by_class.get(class_id, 0.0) + per_year
+    if not due_by_class:
+        return []
+
+    paid_by_student = {
+        student_id: float(amount or 0)
+        for student_id, amount in session.exec(
+            select(FeeTransaction.student_id, func.sum(FeeTransaction.amount_paid)).group_by(
+                FeeTransaction.student_id
+            )
+        ).all()
+    }
+    students = session.exec(
+        select(Student.id, Student.full_name, Classroom.id, Classroom.class_id)
+        .join(Classroom, Classroom.id == Student.classroom_id)
+        .where(Student.classroom_id.is_not(None))
+    ).all()
+    labels = labels_by_section(session, [room_id for _, _, room_id, _ in students])
+
+    items: list[FeeDueItem] = []
+    for student_id, name, room_id, class_id in students:
+        pending = due_by_class.get(class_id, 0.0) - paid_by_student.get(student_id, 0.0)
+        if pending <= 0.005:
+            continue
+        monthly_rate = yearly_by_class.get(class_id, 0.0) / 12
+        behind = min(months, max(1, math.ceil(pending / monthly_rate))) if monthly_rate else 1
+        items.append(
+            FeeDueItem(
+                name=name or "Student",
+                className=labels.get(room_id, ""),
+                months=behind,
+                amount=round(pending, 2),
+            )
+        )
+    return sorted(items, key=lambda i: (-i.months, -i.amount, i.name.lower()))
+
+
+def _fee_collection(session: Session, today: date) -> FeeCollectionOverview:
+    """Fees collected per class-section, this month and this session, biggest first."""
+    bounds = year_scope.year_bounds(session)
+    year_start = bounds[0] if bounds is not None else date(today.year, 1, 1)
+
+    def since(start: date) -> list[ClassCollectionItem]:
+        rows = session.exec(
+            select(Student.classroom_id, func.sum(FeeTransaction.amount_paid))
+            .join(Student, Student.id == FeeTransaction.student_id)
+            .where(
+                FeeTransaction.date >= start,
+                FeeTransaction.date <= today,
+                Student.classroom_id.is_not(None),
+            )
+            .group_by(Student.classroom_id)
+        ).all()
+        names = labels_by_section(session, [room_id for room_id, _ in rows])
+        items = [
+            ClassCollectionItem(className=names.get(room_id, "Class"), amount=float(total or 0))
+            for room_id, total in rows
+            if total
+        ]
+        return sorted(items, key=lambda i: (-i.amount, i.className))
+
+    return FeeCollectionOverview(
+        month=since(today.replace(day=1)), year=since(year_start)
+    )
+
+
+def _course_completion(session: Session) -> list[CourseCompletionItem]:
+    """Every class-section's syllabus completion, highest first.
+
+    The same number the Classroom card's Course line shows: the average, over the
+    section's subjects that have a chapter plan, of chapters done / chapters planned.
+    """
+    from app.domains.academic.classroom.course import completion
+
+    averages = completion.subject_average_by_section(session)
+    names = labels_by_section(session, list(averages))
+    items = [
+        CourseCompletionItem(
+            className=names.get(room_id, "Class"), percent=round(percent, 1), subjects=count
+        )
+        for room_id, (percent, count) in averages.items()
+    ]
+    return sorted(items, key=lambda i: (-i.percent, i.className))
+
+
+def _top_students(session: Session) -> TopStudents | None:
+    """Ranks 1-3 of every class-section, in that section's latest *school exam* with marks.
+
+    A school exam is a unit test, periodic test, mid-term, half-yearly... - not a teacher's
+    class test (`exam_type = class_test`). Sections do not always sit the same exam, so
+    each section is ranked in the newest school exam **it** has marks for, and its card
+    row says which one.
+
+    A student's score is their total over that exam's papers as a share of the papers'
+    maximum; an absent paper is skipped (an absence is not a zero), and a student who sat
+    nothing is not ranked. Ranks are competition ranks inside the section (`1, 1, 3`), so a
+    tie shares the place - the same rule as the exam result sheet.
+    """
+    from app.domains.academic.classroom.exams.models import Exam, ExamPaper, Mark
+    from app.domains.academic.classroom.exams.plan import grades
+
+    exams = {
+        exam.id: exam
+        for exam in session.exec(
+            select(Exam).where(
+                Exam.archived_at.is_(None),
+                func.coalesce(Exam.exam_type, "") != "class_test",
+            )
+        ).all()
+    }
+    if not exams:
+        return None
+
+    # {(exam, student): [obtained, out of]} over every scored, non-absent paper.
+    totals: dict = {}
+    for exam_id, student_id, obtained, maximum in session.exec(
+        select(ExamPaper.exam_id, Mark.student_id, Mark.marks_obtained, ExamPaper.max_marks)
+        .join(ExamPaper, ExamPaper.id == Mark.exam_paper_id)
+        .where(
+            ExamPaper.exam_id.in_(list(exams)),
+            Mark.marks_obtained.is_not(None),
+            Mark.is_absent.is_(False),
+        )
+    ).all():
+        got, out_of = totals.get((exam_id, student_id), (0.0, 0.0))
+        totals[(exam_id, student_id)] = (got + float(obtained), out_of + float(maximum or 0))
+    if not totals:
+        return None
+
+    student_ids = {student_id for _, student_id in totals}
+    students = {
+        row.id: row
+        for row in session.exec(select(Student).where(Student.id.in_(list(student_ids)))).all()
+    }
+
+    def recency(exam_id):
+        exam = exams[exam_id]
+        return (exam.end_date or exam.start_date or exam.created_at.date(), exam.created_at)
+
+    # {room: {exam: {student: percent}}}
+    by_room: dict = {}
+    for (exam_id, student_id), (got, out_of) in totals.items():
+        student = students.get(student_id)
+        if student is None or student.classroom_id is None or not out_of:
+            continue
+        by_room.setdefault(student.classroom_id, {}).setdefault(exam_id, {})[student_id] = (
+            Decimal(str(round(got * 100 / out_of, 2)))
+        )
+    if not by_room:
+        return None
+    labels = labels_by_section(session, list(by_room))
+
+    ranked: list = []
+    for room_id, per_exam in by_room.items():
+        exam_id = max(per_exam, key=recency)
+        scores = per_exam[exam_id]
+        ranks = grades.competition_ranks(scores)
+        podium = sorted(
+            (sid for sid, rank in ranks.items() if rank <= 3),
+            key=lambda sid: (ranks[sid], students[sid].full_name or ""),
+        )
+        ranked.append(
+            (
+                room_id,
+                SectionToppers(
+                    className=labels.get(room_id, "Class"),
+                    examName=exams[exam_id].name,
+                    students=[
+                        TopStudentItem(
+                            rank=ranks[sid],
+                            name=students[sid].full_name
+                            or students[sid].student_first_name
+                            or "Student",
+                            percent=float(scores[sid]),
+                        )
+                        for sid in podium
+                    ],
+                ),
+            )
+        )
+
+    # Smallest class first (by the class `level`, not the name: as text "Class 10" < "Class 2").
+    order = {
+        room_id: (level or 0, section_name or "")
+        for room_id, level, section_name in session.exec(
+            select(Classroom.id, ClassName.level, Section.section_name)
+            .join(ClassName, ClassName.class_id == Classroom.class_id)
+            .join(Section, Section.section_id == Classroom.section_id)
+            .where(Classroom.id.in_(list(by_room)))
+        ).all()
+    }
+    ranked.sort(key=lambda pair: order.get(pair[0], (999, "")))
+    return TopStudents(examName="", sections=[section for _, section in ranked])
+
+
+def _fmt_day(day: date) -> str:
+    return f"{day.day} {day.strftime('%b %Y')}"
+
+
+def _upcoming(session: Session, today: date, limit: int = 5) -> list[UpcomingItem]:
+    """School exams first, then the other events; events alone when no exam is coming.
+
+    * **Exams** - school exams only (unit test, mid-term, half-yearly...), not a teacher's
+      class test, that have not finished yet, soonest first.
+    * **Events** - the school calendar's holidays and festivals, scheduled meetings and
+      approved staff leaves, soonest first. They fill whatever room the exams leave in the list.
+    """
+    from app.domains.academic.classroom.exams.models import Exam
+    from app.domains.admin.settings.models import Holiday
+    from app.domains.services.meetings.models import Meeting
+
+    exams = session.exec(
+        select(Exam)
+        .where(
+            Exam.archived_at.is_(None),
+            func.coalesce(Exam.exam_type, "") != "class_test",
+            func.coalesce(Exam.end_date, Exam.start_date) >= today,
+        )
+        .order_by(func.coalesce(Exam.start_date, Exam.end_date), Exam.name)
+        .limit(limit)
+    ).all()
+    class_names = {
+        class_id: name
+        for class_id, name in session.exec(
+            select(ClassName.class_id, ClassName.classname).where(
+                ClassName.class_id.in_([e.class_id for e in exams if e.class_id])
+            )
+        ).all()
+    }
+    rooms = labels_by_section(session, [e.classroom_id for e in exams if e.classroom_id])
+    items = [
+        UpcomingItem(
+            title=exam.name,
+            when=_fmt_day(
+                exam.start_date
+                if exam.start_date and exam.start_date >= today
+                else exam.end_date or today
+            ),
+            type="Exam",
+            detail=(
+                rooms.get(exam.classroom_id, "")
+                or class_names.get(exam.class_id, "")
+                or "All Classes"
+            ),
+        )
+        for exam in exams
+    ]
+
+    events: list[tuple[date, UpcomingItem]] = []
+    for holiday in session.exec(
+        select(Holiday)
+        .where(func.coalesce(Holiday.end_date, Holiday.on_date) >= today)
+        .order_by(Holiday.on_date)
+        .limit(limit)
+    ).all():
+        first = max(holiday.on_date, today)
+        events.append(
+            (
+                first,
+                UpcomingItem(
+                    title=holiday.name,
+                    when=_fmt_day(first),
+                    type="Holiday",
+                    detail="School Event",
+                ),
+            )
+        )
+    for meeting in session.exec(
+        select(Meeting)
+        .where(Meeting.meeting_date >= today, Meeting.status != "Done")
+        .order_by(Meeting.meeting_date)
+        .limit(limit)
+    ).all():
+        events.append(
+            (
+                meeting.meeting_date,
+                UpcomingItem(
+                    title=meeting.title,
+                    when=_fmt_day(meeting.meeting_date),
+                    type="Meeting",
+                    detail=meeting.with_whom or "Meeting",
+                ),
+            )
+        )
+    for leave, name in session.exec(
+        select(LeaveRequest, User.full_name)
+        .join(User, User.id == LeaveRequest.requester_user_id)
+        .where(
+            LeaveRequest.student_id.is_(None),
+            LeaveRequest.status == "Approved",
+            LeaveRequest.to_date >= today,
+        )
+        .order_by(LeaveRequest.from_date)
+        .limit(limit)
+    ).all():
+        first = max(leave.from_date, today)
+        events.append(
+            (
+                first,
+                UpcomingItem(
+                    title=f"{name or 'Staff'} on leave",
+                    when=_fmt_day(first),
+                    type="Leave",
+                    detail="Staff Leave"
+                    if leave.from_date == leave.to_date
+                    else f"Till {_fmt_day(leave.to_date)}",
+                ),
+            )
+        )
+    events.sort(key=lambda pair: pair[0])
+    items.extend(item for _, item in events)
+    return items[:limit]
+
+
+def _attendance_by_class(session: Session, today: date) -> list[ClassAttendanceItem]:
+    """Today's attendance % for every class-section that has a register today."""
+    present = case(
+        (AttendanceRecord.status.in_([AttendanceStatus.present, AttendanceStatus.half_day]), 1),
+        else_=0,
+    )
+    rows = session.exec(
+        select(AttendanceRecord.classroom_id, func.count(), func.sum(present))
+        .where(AttendanceRecord.date == today)
+        .group_by(AttendanceRecord.classroom_id)
+    ).all()
+    names = labels_by_section(session, [room_id for room_id, _, _ in rows])
+    items = [
+        ClassAttendanceItem(
+            name=names.get(room_id, "Class"),
+            present=int(present_n or 0),
+            total=int(total),
+            percent=round(int(present_n or 0) / total * 100, 1),
+        )
+        for room_id, total, present_n in rows
+        if total
+    ]
+    return sorted(items, key=lambda item: item.name)
+
+
+def _staff_attendance(session: Session, user: User, today: date) -> StaffAttendanceOverview:
+    """Today's staff register, for everybody and for teachers only.
+
+    Read from the staff-attendance register itself, so the card can never disagree with
+    it: half-days count as present, an approved leave is "leave", and a day the school
+    is closed shows nobody as absent.
+    """
+    from app.domains.people.teachers.staff_attendance import service as staff_register
+
+    def summary(kind: str | None) -> StaffAttendanceSummary:
+        day = staff_register.register(session, on_date=today, user=user, kind=kind)
+        return StaffAttendanceSummary(
+            total=day.total,
+            present=day.present + day.half_day,
+            absent=day.absent,
+            leave=day.on_leave if day.is_open else 0,
+            percent=day.percent,
+        )
+
+    return StaffAttendanceOverview(all=summary(None), teachers=summary("teacher"))
+
+
+def _teacher_workload(session: Session, user: User) -> list[TeacherWorkloadItem]:
+    """Every teacher's periods in the week, busiest first (the Workload tab's number)."""
+    from fastapi import HTTPException
+
+    from app.domains.academic.classroom.course import teacher_course
+
+    try:
+        rows = teacher_course.teacher_list(session, user, limit=200)
+    except HTTPException:
+        return []
+    return [
+        TeacherWorkloadItem(
+            name=row.name,
+            periods=row.periods_per_week,
+            loadPercent=row.load_percent,
+            band=row.load_band,
+        )
+        for row in sorted(rows, key=lambda r: (-r.periods_per_week, r.name.lower()))
+    ]
 
 
 def _greeting() -> str:
@@ -97,17 +550,9 @@ def dashboard_data(session: Session, user: User) -> DashboardData:
         select(func.coalesce(func.sum(FeeTransaction.amount_paid), 0.0))
     ).one()
 
-    pending_approvals = session.exec(
-        select(func.count())
-        .select_from(LeaveRequest)
-        .where(LeaveRequest.status == "Pending")
-    ).one()
-
-    open_tickets = session.exec(
-        select(func.count())
-        .select_from(SupportTicket)
-        .where(SupportTicket.status != "Resolved")
-    ).one()
+    total_staff = _staff_on_the_roll(session)
+    fee_dues = _fee_dues(session, today)
+    pending_fees = len(fee_dues)
 
     trend = _attendance_trend(session, today)
 
@@ -123,15 +568,52 @@ def dashboard_data(session: Session, user: User) -> DashboardData:
     return DashboardData(
         greeting=_greeting(),
         kpis=[
-            Kpi(label="Total Students", value=str(total_students), delta=0.0, icon="students"),
-            Kpi(label="Attendance Today", value=f"{attendance_pct:.1f}%", delta=0.0, icon="attendance"),
-            Kpi(label="Fees Collected", value=f"₹{fees_collected:,.0f}", delta=0.0, icon="fees"),
-            Kpi(label="Pending Approvals", value=str(pending_approvals), delta=0.0, icon="approvals"),
-            Kpi(label="Open Tickets", value=str(open_tickets), delta=0.0, icon="tickets"),
+            Kpi(
+                label="Total Students",
+                value=str(total_students),
+                delta=0.0,
+                icon="students",
+                hint="Students on the roll",
+            ),
+            Kpi(
+                label="Total Staff",
+                value=str(total_staff),
+                delta=0.0,
+                icon="staff",
+                hint="Active staff members",
+            ),
+            Kpi(
+                label="Today's Attendance",
+                value=f"{attendance_pct:.1f}%",
+                delta=0.0,
+                icon="attendance",
+                hint="Present today",
+            ),
+            Kpi(
+                label="Fees Collected",
+                value=f"₹{fees_collected:,.0f}",
+                delta=0.0,
+                icon="fees",
+                hint="Collected so far",
+            ),
+            Kpi(
+                label="Pending Fees",
+                value=str(pending_fees),
+                delta=0.0,
+                icon="fees",
+                hint="Students with dues",
+            ),
         ],
         attendanceTrend=trend,
         classReport=[],
-        upcoming=[],
+        attendanceByClass=_attendance_by_class(session, today),
+        staffAttendance=_staff_attendance(session, user, today),
+        teacherWorkload=_teacher_workload(session, user),
+        feeDues=fee_dues,
+        feeCollection=_fee_collection(session, today),
+        courseCompletion=_course_completion(session),
+        topStudents=_top_students(session),
+        upcoming=_upcoming(session, today),
         notices=notices,
     )
 

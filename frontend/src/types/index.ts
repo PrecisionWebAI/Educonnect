@@ -1058,12 +1058,40 @@ export interface Kpi {
     hint?: string;
 }
 
+export interface StaffAttendanceSummary {
+    total: number;
+    present: number;
+    absent: number;
+    leave: number;
+    percent: number;
+}
+
 export interface DashboardData {
     greeting: string;
     kpis: Kpi[];
     attendanceTrend: { label: string; value: number }[];
     classReport: { name: string; attending: number; marks: number }[];
-    upcoming: { title: string; when: string; type: string }[];
+    teacherWorkload?: { name: string; periods: number; loadPercent: number; band: string }[];
+    topStudents?: {
+        examName: string;
+        sections: {
+            className: string;
+            examName?: string;
+            students: { rank: number; name: string; percent: number }[];
+        }[];
+    } | null;
+    courseCompletion?: { className: string; percent: number; subjects: number }[];
+    feeCollection?: {
+        month: { className: string; amount: number }[];
+        year: { className: string; amount: number }[];
+    } | null;
+    feeDues?: { name: string; className: string; months: number; amount: number }[];
+    staffAttendance?: {
+        all: StaffAttendanceSummary;
+        teachers: StaffAttendanceSummary;
+    } | null;
+    attendanceByClass?: { name: string; present: number; total: number; percent: number }[];
+    upcoming: { title: string; when: string; type: string; detail?: string }[];
     notices: { title: string; body: string; time: string }[];
 }
 
