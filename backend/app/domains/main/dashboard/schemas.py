@@ -23,10 +23,79 @@ class ClassReportItem(BaseModel):
     marks: float
 
 
+class ClassAttendanceItem(BaseModel):
+    name: str
+    present: int
+    total: int
+    percent: float
+
+
+class StaffAttendanceSummary(BaseModel):
+    total: int
+    present: int
+    absent: int
+    leave: int
+    percent: float
+
+
+class StaffAttendanceOverview(BaseModel):
+    all: StaffAttendanceSummary
+    teachers: StaffAttendanceSummary
+
+
+class TeacherWorkloadItem(BaseModel):
+    name: str
+    periods: int
+    loadPercent: int
+    band: str
+
+
+class FeeDueItem(BaseModel):
+    name: str
+    className: str
+    months: int
+    amount: float
+
+
+class ClassCollectionItem(BaseModel):
+    className: str
+    amount: float
+
+
+class FeeCollectionOverview(BaseModel):
+    month: list[ClassCollectionItem]
+    year: list[ClassCollectionItem]
+
+
+class CourseCompletionItem(BaseModel):
+    className: str
+    percent: float
+    subjects: int
+
+
+class TopStudentItem(BaseModel):
+    rank: int
+    name: str
+    percent: float
+
+
+class SectionToppers(BaseModel):
+    className: str
+    examName: str = ""
+    students: list[TopStudentItem]
+
+
+class TopStudents(BaseModel):
+    examName: str
+    sections: list[SectionToppers]
+
+
 class UpcomingItem(BaseModel):
     title: str
     when: str
     type: str
+    #: The right-hand label: the class an exam is for, "All Classes", "School Event"...
+    detail: str = ""
 
 
 class NoticeItem(BaseModel):
@@ -40,6 +109,13 @@ class DashboardData(BaseModel):
     kpis: list[Kpi]
     attendanceTrend: list[TrendItem]
     classReport: list[ClassReportItem]
+    attendanceByClass: list[ClassAttendanceItem] = []
+    staffAttendance: StaffAttendanceOverview | None = None
+    teacherWorkload: list[TeacherWorkloadItem] = []
+    feeDues: list[FeeDueItem] = []
+    feeCollection: FeeCollectionOverview | None = None
+    courseCompletion: list[CourseCompletionItem] = []
+    topStudents: TopStudents | None = None
     upcoming: list[UpcomingItem]
     notices: list[NoticeItem]
 

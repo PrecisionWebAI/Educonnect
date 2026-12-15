@@ -1,75 +1,60 @@
 "use client";
 
-import type { DashboardData, MarksEntry } from "@/types";
-import { Badge, Card } from "@/components/ui";
+import type { DashboardData } from "@/types";
+import Link from "next/link";
+import { Card } from "@/components/ui";
+import Icon from "@/components/ui/Icon";
 
 // Right-side dashboard feed cards: upcoming, recent marks, notices.
 export default function DashboardFeeds({
     upcoming,
-    marks,
     notices,
 }: {
     upcoming: DashboardData["upcoming"];
-    marks: MarksEntry[];
     notices: DashboardData["notices"];
 }) {
     return (
         <>
-            <Card title="Upcoming events" className="dashboard-card xl:col-span-6">
+            <Card
+                title="Upcoming Events"
+                className="dashboard-card xl:col-span-6"
+                action={
+                    <Link
+                        href="/dashboard/exams"
+                        className="text-sm font-medium text-[#e5487f] hover:underline"
+                    >
+                        View All
+                    </Link>
+                }
+            >
                 <ul className="mt-2 space-y-1">
-                    {upcoming.map((u) => (
-                        <li key={u.title} className="flex items-start gap-4 rounded-lg px-2 py-3">
-                            <Badge
-                                tone={
-                                    u.type === "Exam"
-                                        ? "amber"
-                                        : u.type === "Meeting"
-                                          ? "teal"
-                                          : "green"
-                                }
-                                className="mt-1 w-20 justify-center"
-                            >
-                                {u.type}
-                            </Badge>
-                            <div className="flex flex-1 flex-col">
-                                <span className="text-foreground font-medium">{u.title}</span>
-                                <span className="text-sm text-[var(--muted-foreground)]">
-                                    {u.when}
-                                </span>
-                            </div>
+                    {upcoming.length === 0 && (
+                        <li className="text-muted-foreground px-2 py-3 text-sm">
+                            Nothing is scheduled.
                         </li>
-                    ))}
-                </ul>
-            </Card>
-
-            <Card title="Recent marks" className="dashboard-card xl:col-span-6">
-                <ul className="mt-2 space-y-1">
-                    {marks.slice(0, 3).map((m) => (
+                    )}
+                    {upcoming.map((u, i) => (
                         <li
-                            key={m.studentId}
-                            className="flex items-start gap-4 rounded-lg px-2 py-3"
+                            key={`${u.title}-${i}`}
+                            className="grid grid-cols-[auto_6.5rem_1fr_auto] items-center gap-4 rounded-lg px-2 py-3"
                         >
-                            <span className="text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-surface)] font-bold">
-                                {m.studentName[0]}
+                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#fde7ef] text-[#e5487f]">
+                                <Icon name="calendar" size={18} />
                             </span>
-                            <div className="flex flex-1 flex-col overflow-hidden">
-                                <span className="truncate font-medium text-[var(--foreground)]">
-                                    {m.studentName}{" "}
-                                    <span className="ml-1 font-normal text-[var(--muted-foreground)]">
-                                        · {m.className}
-                                    </span>
-                                </span>
-                                <span className="mt-1 truncate text-xs text-[var(--muted-foreground)]">
-                                    {m.rows.map((r) => `${r.subject}: ${r.obtained}`).join(" · ")}
-                                </span>
-                            </div>
+                            <span className="text-muted-foreground text-sm whitespace-nowrap">
+                                {u.when}
+                            </span>
+                            <span className="text-foreground truncate font-medium">{u.title}</span>
+                            <span className="text-muted-foreground text-sm whitespace-nowrap">
+                                {u.detail}
+                            </span>
                         </li>
                     ))}
                 </ul>
             </Card>
 
-            <Card title="Notice board" className="dashboard-card xl:col-span-12">
-                <ul className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Card title="Notice board" className="dashboard-card xl:col-span-6">
+                <ul className="mt-2 max-h-80 space-y-3 overflow-y-auto pr-1">
                     {notices.map((n) => (
                         <li
                             key={n.title}

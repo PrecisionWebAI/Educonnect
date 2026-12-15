@@ -1241,6 +1241,9 @@
 .dashboard-kpi--forest {
     --kpi-accent: #7852b8;
 }
+.dashboard-kpi--coral {
+    --kpi-accent: #d86052;
+}
 .dark .dashboard-kpi--teal {
     --kpi-accent: #61cbd5;
 }
@@ -1252,6 +1255,9 @@
 }
 .dark .dashboard-kpi--forest {
     --kpi-accent: #b99af4;
+}
+.dark .dashboard-kpi--coral {
+    --kpi-accent: #ff9885;
 }
 
 .edu-sidebar {

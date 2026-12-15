@@ -194,6 +194,7 @@ def register(
     user: User | None,
     department: str | None = None,
     status: str | None = None,
+    kind: str | None = None,
 ) -> RegisterRead:
     """One day, everybody in scope, and the counts above them.
 
@@ -213,7 +214,7 @@ def register(
             ),
         )
 
-    people = _roll(session, user, department)
+    people = _roll(session, user, department, kind)
     ids = [employee.id for employee in people]
     names = employee_names(session, ids)
     rows = repository.records_on(session, on_date=on_date, employee_ids=ids)

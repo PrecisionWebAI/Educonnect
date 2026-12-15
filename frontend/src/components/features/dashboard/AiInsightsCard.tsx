@@ -11,6 +11,10 @@ const INSIGHTS: { icon: "warning" | "ai" | "trending"; text: string }[] = [
         icon: "trending",
         text: "Term-1 fee collection is ahead of target by 12% — lock budget early.",
     },
+    {
+        icon: "ai",
+        text: "Students with pending fees are rising — consider sending a dues reminder.",
+    },
 ];
 
 export default function AiInsightsCard() {
@@ -18,7 +22,7 @@ export default function AiInsightsCard() {
         <Card
             title="AI Insights"
             className="dashboard-card"
-            action={<Badge tone="muted">3 new</Badge>}
+            action={<Badge tone="muted">4 new</Badge>}
         >
             <ul className="mt-2 space-y-3">
                 {INSIGHTS.map((i) => (
