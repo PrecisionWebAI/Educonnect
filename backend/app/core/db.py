@@ -22,6 +22,12 @@ engine = create_engine(
     # A pooled / managed database closes idle connections; a stale handle would
     # otherwise surface as a random "server closed the connection" on a request.
     pool_pre_ping=True,
+    # The default pool (5 + 10 overflow) made a busy school's screens queue for a
+    # connection while the earlier requests waited on the database; a larger warm pool and
+    # a recycle below the pooler's idle timeout keep connections ready.
+    pool_size=10,
+    max_overflow=10,
+    pool_recycle=1800,
     connect_args=_CONNECT_ARGS,
 )
 

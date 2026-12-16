@@ -213,26 +213,44 @@ def get_students_per_section(session: Session) -> dict[UUID, tuple[int, int, int
 
 
 def get_class_teachers_by_section(session: Session) -> dict[UUID, str]:
-    """class-section id -> current year's class teacher name."""
-    from app.domains.academic.classroom.students.promotion.class_teacher import (
-        current_class_teacher_id,
+    """class-section id -> current year's class teacher name, in two queries.
+
+    Same answer as asking `current_class_teacher_id` for every room (the year's open
+    assignment first, the `classroom.class_teacher_id` pointer when the room has none),
+    but read for the whole school at once: the per-room loop was ~190 round trips.
+    """
+    from app.domains.academic.classroom.students.promotion.models import (
+        ClassTeacherAssignment,
     )
 
-    result: dict[UUID, str] = {}
-    rooms = session.exec(select(Classroom.id)).all()
-    for room_id in rooms:
-        teacher_id = current_class_teacher_id(session, room_id)
-        if teacher_id is None:
-            continue
-        row = session.exec(
-            select(User.full_name)
-            .select_from(Employee)
-            .join(User, Employee.user_id == User.id)
-            .where(Employee.id == teacher_id)
-        ).first()
-        if row:
-            result[room_id] = row
-    return result
+    named = (
+        select(Classroom.id, User.full_name)
+        .join(Employee, Employee.id == Classroom.class_teacher_id)
+        .join(User, Employee.user_id == User.id)
+    )
+    pointer = {room_id: name for room_id, name in session.exec(named).all() if name}
+
+    year_id = current_academic_year_id(session)
+    if year_id is None:
+        return pointer
+
+    assigned: dict[UUID, str] = {}
+    rows = session.exec(
+        select(ClassTeacherAssignment.classroom_id, User.full_name)
+        .join(Employee, Employee.id == ClassTeacherAssignment.teacher_id)
+        .join(User, Employee.user_id == User.id)
+        .where(
+            ClassTeacherAssignment.academic_year_id == year_id,
+            ClassTeacherAssignment.effective_to.is_(None),
+        )
+        # Newest first, so the first row seen per room is the current one.
+        .order_by(ClassTeacherAssignment.effective_from.desc())
+    ).all()
+    for room_id, name in rows:
+        if name and room_id not in assigned:
+            assigned[room_id] = name
+    # A room with a year assignment uses it; every other room keeps the pointer.
+    return {**pointer, **assigned}
 
 
 def get_attendance_per_section(
@@ -240,38 +258,56 @@ def get_attendance_per_section(
 ) -> dict[UUID, tuple[date, int, float]]:
     """section_id -> (latest register date, present that day, overall %).
 
-    One query over the grouped register; the latest day per section is picked in
-    Python so this stays portable and readable.
+    Two small grouped queries (one row per section each) instead of one row per
+    section per school day reduced in Python: the totals and the latest day, then the
+    count of that latest day.
     """
     attended = func.sum(case((AttendanceRecord.status.in_(_ATTENDED), 1), else_=0))
-    statement = (
+    totals = (
         select(
-            AttendanceRecord.classroom_id,
-            AttendanceRecord.date,
-            func.count(AttendanceRecord.id),
-            attended,
+            AttendanceRecord.classroom_id.label("classroom_id"),
+            func.count(AttendanceRecord.id).label("total"),
+            attended.label("attended"),
+            func.max(AttendanceRecord.date).label("latest"),
         )
         .where(AttendanceRecord.classroom_id.is_not(None))
-        .group_by(AttendanceRecord.classroom_id, AttendanceRecord.date)
+        .group_by(AttendanceRecord.classroom_id)
+        .subquery()
     )
+    totals_by_room = {
+        room_id: (int(total or 0), int(attended_count or 0), latest)
+        for room_id, total, attended_count, latest in session.exec(
+            select(
+                totals.c.classroom_id,
+                totals.c.total,
+                totals.c.attended,
+                totals.c.latest,
+            )
+        ).all()
+    }
+    if not totals_by_room:
+        return {}
 
-    latest: dict[UUID, date] = {}
-    present: dict[UUID, int] = {}
-    totals: dict[UUID, list[UUID]] = {}
-    for section_id, day, total, attended_count in session.exec(statement).all():
-        key = section_id
-        if key not in latest or day > latest[key]:
-            latest[key] = day
-            present[key] = int(attended_count or 0)
-        bucket = totals.setdefault(key, [0, 0])
-        bucket[0] += int(total or 0)
-        bucket[1] += int(attended_count or 0)
+    on_latest_day = session.exec(
+        select(
+            AttendanceRecord.classroom_id,
+            func.sum(case((AttendanceRecord.status.in_(_ATTENDED), 1), else_=0)),
+        )
+        .join(
+            totals,
+            (totals.c.classroom_id == AttendanceRecord.classroom_id)
+            & (totals.c.latest == AttendanceRecord.date),
+        )
+        .group_by(AttendanceRecord.classroom_id)
+    ).all()
+    present_latest = {room_id: int(count or 0) for room_id, count in on_latest_day}
 
     result: dict[UUID, tuple[date, int, float]] = {}
-    for key, day in latest.items():
-        total, attended_count = totals[key]
+    for room_id, (total, attended_count, latest) in totals_by_room.items():
+        if latest is None:
+            continue
         percent = round(100.0 * attended_count / total, 1) if total else 0.0
-        result[key] = (day, present[key], percent)
+        result[room_id] = (latest, present_latest.get(room_id, 0), percent)
     return result
 
 
@@ -290,14 +326,17 @@ def get_fees_per_section(session: Session) -> dict[UUID, tuple[float, float]]:
         ).all()
     }
 
+    # Every student owes their class's fee structures: students per section x that class's total.
     expected: dict[UUID, float] = {}
-    for section_id, classroom_id in session.exec(
-        select(Student.classroom_id, Classroom.class_id)
+    for section_id, classroom_id, students in session.exec(
+        select(Student.classroom_id, Classroom.class_id, func.count(Student.id))
         .join(Classroom, Classroom.id == Student.classroom_id)
         .where(Student.classroom_id.is_not(None))
+        .group_by(Student.classroom_id, Classroom.class_id)
     ).all():
-        key = section_id
-        expected[key] = expected.get(key, 0.0) + per_class.get(classroom_id, 0.0)
+        expected[section_id] = expected.get(section_id, 0.0) + per_class.get(
+            classroom_id, 0.0
+        ) * int(students or 0)
 
     collected: dict[UUID, float] = {}
     statement = (
@@ -424,6 +463,50 @@ def get_last_diary_per_section(session: Session) -> dict[UUID, date]:
     }
 
 
+def _sections_with_students(session: Session) -> set[UUID]:
+    return set(
+        session.exec(
+            select(Student.classroom_id)
+            .where(Student.classroom_id.is_not(None))
+            .distinct()
+        ).all()
+    )
+
+
+def _sections_with_class_teacher(session: Session) -> set[UUID]:
+    return set(
+        session.exec(
+            select(Classroom.id)
+            .where(Classroom.class_teacher_id.is_not(None))
+            .distinct()
+        ).all()
+    )
+
+
+def _sections_with_periods(session: Session) -> set[UUID]:
+    year_id = current_academic_year_id(session)
+    statement = select(TimetablePeriod.classroom_id).where(
+        TimetablePeriod.classroom_id.is_not(None)
+    )
+    if year_id is not None:
+        statement = statement.where(
+            or_(
+                TimetablePeriod.academic_year_id == year_id,
+                TimetablePeriod.academic_year_id.is_(None),
+            )
+        )
+    return set(session.exec(statement.distinct()).all())
+
+
+#: The three ways a section earns a card. Each is a query of its own, so a caller that can
+#: read side by side (the overview) runs them as separate jobs and unions the answers.
+ACTIVE_SECTION_SOURCES = (
+    _sections_with_students,
+    _sections_with_class_teacher,
+    _sections_with_periods,
+)
+
+
 def get_active_section_ids(session: Session) -> set[UUID]:
     """Sections the school actually uses: a student, a class teacher or a period.
 
@@ -433,25 +516,8 @@ def get_active_section_ids(session: Session) -> set[UUID]:
     is what normally keeps a card on the screen.
     """
     ids: set[UUID] = set()
-    year_id = current_academic_year_id(session)
-    period_statement = select(TimetablePeriod.classroom_id).where(
-        TimetablePeriod.classroom_id.is_not(None)
-    )
-    if year_id is not None:
-        period_statement = period_statement.where(
-            or_(
-                TimetablePeriod.academic_year_id == year_id,
-                TimetablePeriod.academic_year_id.is_(None),
-            )
-        )
-    for statement in (
-        select(Student.classroom_id)
-        .where(Student.classroom_id.is_not(None))
-        .distinct(),
-        select(Classroom.id).where(Classroom.class_teacher_id.is_not(None)).distinct(),
-        period_statement.distinct(),
-    ):
-        ids.update(session.exec(statement).all())
+    for source in ACTIVE_SECTION_SOURCES:
+        ids.update(source(session))
     return ids
 
 

@@ -1,6 +1,9 @@
 """Assembles the Classroom grid from the repository's per-section roll-ups."""
 
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -54,6 +57,46 @@ def _percent(collected: float, expected: float) -> float | None:
     return round(100.0 * collected / expected, 1)
 
 
+#: Reads run side by side at most this wide (each takes a connection of its own).
+_PARALLEL_READS = 6
+
+#: What a worker session must know to see the same school and year as the request's.
+_SESSION_CONTEXT = ("school_id", "academic_year_id", "_academic_year_cache")
+
+
+def _read_together(
+    session: Session, jobs: dict[str, Callable[[Session], Any]]
+) -> dict[str, Any]:
+    """Run independent read-only jobs side by side, one pooled connection each.
+
+    Only on the application's own engine: a session bound anywhere else (a test database
+    held on a single connection) reads one after another, exactly as before. Every worker
+    session is bound to the request's school and academic year, so the tenant filter and
+    "the year on screen" mean the same thing there as here. Nothing is written.
+    """
+    from app.core.db import engine
+
+    if len(jobs) < 2 or session.get_bind() is not engine:
+        return {name: job(session) for name, job in jobs.items()}
+
+    # Resolve the year once, here, so the workers start with the answer instead of each asking.
+    from app.domains.admin.settings.academic_year_context import current_academic_year
+
+    current_academic_year(session)
+    context = {
+        key: session.info[key] for key in _SESSION_CONTEXT if key in session.info
+    }
+
+    def run(job: Callable[[Session], Any]) -> Any:
+        with Session(engine) as worker:
+            worker.info.update(context)
+            return job(worker)
+
+    with ThreadPoolExecutor(max_workers=_PARALLEL_READS) as pool:
+        futures = {name: pool.submit(run, job) for name, job in jobs.items()}
+        return {name: future.result() for name, future in futures.items()}
+
+
 def overview(session: Session) -> list[ClassGroup]:
     """One group per class the school actually uses, each with its section cards.
 
@@ -63,26 +106,51 @@ def overview(session: Session) -> list[ClassGroup]:
     """
     today = date.today()
 
-    students = repository.get_students_per_section(session)
-    teachers = repository.get_class_teachers_by_section(session)
-    attendance = repository.get_attendance_per_section(session)
-    fees = repository.get_fees_per_section(session)
-    syllabus = repository.get_syllabus_per_section(session)
-    pending_approvals = repository.get_pending_approvals_per_section(session)
-    homework = repository.get_open_homework_per_section(session, today)
-    periods = repository.get_periods_per_section(session)
-    marks = repository.get_marks_per_section(session)
-    diaries = repository.get_last_diary_per_section(session)
-
-    active_sections = repository.get_active_section_ids(session)
-    teacher_classes = repository.get_teacher_assignment_classroom_ids(session)
+    # The roll-ups do not depend on each other, so they are read side by side: against a
+    # database a network hop away, twenty-odd sequential round trips were most of the wait.
+    got = _read_together(
+        session,
+        {
+            "students": repository.get_students_per_section,
+            "teachers": repository.get_class_teachers_by_section,
+            "attendance": repository.get_attendance_per_section,
+            "fees": repository.get_fees_per_section,
+            "syllabus": repository.get_syllabus_per_section,
+            "pending_approvals": repository.get_pending_approvals_per_section,
+            "homework": lambda s: repository.get_open_homework_per_section(s, today),
+            "periods": repository.get_periods_per_section,
+            "marks": repository.get_marks_per_section,
+            "diaries": repository.get_last_diary_per_section,
+            **{
+                f"active_{i}": source
+                for i, source in enumerate(repository.ACTIVE_SECTION_SOURCES)
+            },
+            "teacher_classes": repository.get_teacher_assignment_classroom_ids,
+            "sections": repository.get_sections,
+            "classrooms": repository.get_classrooms,
+        },
+    )
+    students = got["students"]
+    teachers = got["teachers"]
+    attendance = got["attendance"]
+    fees = got["fees"]
+    syllabus = got["syllabus"]
+    pending_approvals = got["pending_approvals"]
+    homework = got["homework"]
+    periods = got["periods"]
+    marks = got["marks"]
+    diaries = got["diaries"]
+    active_sections: set[UUID] = set().union(
+        *(got[f"active_{i}"] for i in range(len(repository.ACTIVE_SECTION_SOURCES)))
+    )
+    teacher_classes = got["teacher_classes"]
 
     sections_by_class: dict[UUID, list] = {}
-    for section in repository.get_sections(session):
+    for section in got["sections"]:
         sections_by_class.setdefault(section.class_id, []).append(section)
 
     groups: list[ClassGroup] = []
-    for classroom in repository.get_classrooms(session):
+    for classroom in got["classrooms"]:
         candidates = sections_by_class.get(classroom.class_id, [])
         # Only the sections the school actually uses. A class that has *no* such
         # section appears only when a teacher assignment was filed against the

@@ -4,7 +4,7 @@ import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import ValidationError
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from app.core.config import settings
 from app.core.db import get_session
@@ -97,11 +97,15 @@ def _bind_academic_year(session: Session, request: Request) -> None:
         wanted = UUID(raw)
     except ValueError:
         return
-    from app.domains.admin.settings.models import AcademicYear
+    from app.domains.admin.settings.academic_year_context import current_academic_year
 
-    # Tenant-filtered by the session, so another school's year id never matches.
-    if session.exec(select(AcademicYear.id).where(AcademicYear.id == wanted)).first():
-        session.info["academic_year_id"] = wanted
+    # Look the year up the way every later read does (tenant-filtered by the session, so
+    # another school's id never matches) - and keep the row: the check *is* the first
+    # read of "the current year", so the request pays for it once instead of twice.
+    session.info["academic_year_id"] = wanted
+    year = current_academic_year(session)
+    if year is None or year.id != wanted:
+        session.info.pop("academic_year_id", None)
 
 
 def get_current_user(

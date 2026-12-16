@@ -137,6 +137,10 @@ def _reads(row: AcademicYear) -> AcademicYearRead:
     )
 
 
+#: (school, year) pairs whose enrollment backfill already ran in this process.
+_BACKFILLED: set[tuple[UUID | None, UUID]] = set()
+
+
 @router.get("/academic-years/current", response_model=CurrentAcademicYearRead)
 def read_current_academic_year(
     session: Session = Depends(get_session),
@@ -164,9 +168,15 @@ def read_current_academic_year(
         # Only for the year **today falls in**: a student's class pointer describes
         # today's placement, so copying it into a next or previous year would enrol
         # everybody there without a promotion.
-        todays = year_scope.todays_year(session)
-        if todays is not None and todays.id == year.id:
-            backfill_current_enrollments(session, year)
+        # It is idempotent, so once it has run for a (school, year) in this process there is
+        # nothing left to repair: the page-load read stops paying for it (two extra queries
+        # plus the check itself, on every screen).
+        marker = (school_id, year.id)
+        if marker not in _BACKFILLED:
+            todays = year_scope.todays_year(session)
+            if todays is not None and todays.id == year.id:
+                backfill_current_enrollments(session, year)
+                _BACKFILLED.add(marker)
     return CurrentAcademicYearRead(
         academic_year=_reads(year) if year is not None else None
     )

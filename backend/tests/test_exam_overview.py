@@ -397,5 +397,6 @@ def test_the_overview_uses_a_fixed_number_of_queries_however_big_the_class():
             [entry(child, 7 + number) for child in extra], data["meera"],
         )
         publish(session, exam, data["meera"])
+    count()  # the first read after a write looks the academic year up again
     big = count()
     assert big == small, f"{small} vs {big} statements"

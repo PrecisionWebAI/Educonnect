@@ -6,7 +6,11 @@ import { useApiQuery } from "@/lib/api/use-api-query";
 
 /** The school-wide class grid (principal and above). */
 export function useClassroomOverview() {
-    const query = useApiQuery(["classroom", "overview"], getClassroomOverview);
+    // The grid changes slowly (a roster, a register a day): serve the cached copy for two
+    // minutes and refresh it quietly, instead of making every visit wait on the server.
+    const query = useApiQuery(["classroom", "overview"], getClassroomOverview, {
+        staleTime: 2 * 60_000,
+    });
     const groups = useMemo(
         () =>
             (query.data ?? []).map((group) => ({

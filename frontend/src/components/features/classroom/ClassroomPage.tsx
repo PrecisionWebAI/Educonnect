@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BookOpen, Layers, Search, School, TrendingUp, UsersRound, X } from "lucide-react";
-import { Input, Spinner } from "@/components/ui";
+import { Input } from "@/components/ui";
 import RoleGuard from "@/components/auth/RoleGuard";
 import { pct } from "@/lib/format";
 import ClassroomCards, { STAGE_LABELS, STAGE_ORDER } from "./ClassroomCards";
@@ -159,8 +159,13 @@ function SchoolClassroom() {
             </section>
 
             {loading ? (
-                <div className="glass-tile flex min-h-40 items-center justify-center rounded-2xl">
-                    <Spinner />
+                <div aria-busy="true" aria-label="Loading classrooms" className="space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="glass-tile h-24 animate-pulse rounded-2xl" />
+                        ))}
+                    </div>
+                    <div className="glass-tile h-72 animate-pulse rounded-3xl" />
                 </div>
             ) : error && !hasData ? (
                 <div role="alert" className="glass-tile rounded-2xl border border-red-500/20 p-5">
