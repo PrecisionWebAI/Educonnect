@@ -21,6 +21,8 @@ export interface DonutChartProps extends React.HTMLAttributes<HTMLDivElement> {
     showTooltip?: boolean;
     showLegend?: boolean;
     variant?: "donut" | "pie";
+    /** Click on a slice: gets the slice's name (the `index` value). Makes the slices clickable. */
+    onSliceClick?: (name: string) => void;
 }
 
 const defaultColors = [
@@ -86,6 +88,7 @@ export const DonutChart = React.forwardRef<HTMLDivElement, DonutChartProps>(
             showTooltip = true,
             showLegend = true,
             variant = "donut",
+            onSliceClick,
             className,
             ...props
         },
@@ -109,6 +112,13 @@ export const DonutChart = React.forwardRef<HTMLDivElement, DonutChartProps>(
                             isAnimationActive={showAnimation}
                             stroke="var(--background)"
                             strokeWidth={2}
+                            style={onSliceClick ? { cursor: "pointer" } : undefined}
+                            onClick={
+                                onSliceClick
+                                    ? (entry: { name?: string }) =>
+                                          onSliceClick(String(entry.name ?? ""))
+                                    : undefined
+                            }
                         >
                             {data.map((_, i) => (
                                 <Cell key={`cell-${i}`} fill={colors[i % colors.length]} />

@@ -133,10 +133,6 @@ function SchoolClassroom() {
                         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
                             Classrooms, at a glance
                         </h1>
-                        <p className="mt-2 max-w-2xl text-sm leading-relaxed sm:text-base">
-                            Find a class quickly, see how each section is progressing, and open its
-                            students, attendance, and learning tools.
-                        </p>
                     </div>
                     <div className="classroom-hero-highlight">
                         <span className="classroom-hero-highlight-icon">
