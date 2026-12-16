@@ -20,6 +20,7 @@ calendar can never answer another school's question.
 from datetime import date
 from uuid import UUID
 
+from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -49,24 +50,45 @@ def academic_year_bounds(start_year: int) -> tuple[date, date]:
     )
 
 
+#: Where the request's answer is kept (`session.info`), so a screen that asks "which year?"
+#: twenty times pays for one query. Cleared on commit/rollback - the only moments the answer
+#: can change - and keyed by the year the request asked for, so it can never serve another one.
+_YEAR_CACHE = "_academic_year_cache"
+
+
+@event.listens_for(Session, "after_commit")
+@event.listens_for(Session, "after_rollback")
+def _forget_year(session: Session) -> None:
+    session.info.pop(_YEAR_CACHE, None)
+
+
 def current_academic_year(session: Session) -> AcademicYear | None:
     """The year the screens read, or ``None`` when the school has not opened one.
 
     Deliberately read-only: a GET must not create a calendar row. Placement uses
     :func:`ensure_current_academic_year` when onboarding needs one.
+
+    The answer is remembered for the rest of the request (see `_YEAR_CACHE`): the Classroom
+    grid used to ask once per class-section, ~200 round trips to the database.
     """
     # The year this request was asked to look at (`X-Academic-Year`), when there is one;
     # otherwise the school's running year.
     chosen = session.info.get("academic_year_id")
+    cached = session.info.get(_YEAR_CACHE)
+    if cached is not None and cached[0] == (chosen, tenant_of(session)):
+        return cached[1]
+
+    year: AcademicYear | None = None
     if chosen is not None:
-        row = session.exec(
+        year = session.exec(
             select(AcademicYear).where(AcademicYear.id == chosen)
         ).first()
-        if row is not None:
-            return row
-    return session.exec(
-        select(AcademicYear).where(AcademicYear.is_current == True)  # noqa: E712
-    ).first()
+    if year is None:
+        year = session.exec(
+            select(AcademicYear).where(AcademicYear.is_current == True)  # noqa: E712
+        ).first()
+    session.info[_YEAR_CACHE] = ((chosen, tenant_of(session)), year)
+    return year
 
 
 def current_academic_year_id(session: Session) -> UUID | None:
