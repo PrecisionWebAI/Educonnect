@@ -218,7 +218,9 @@ def unarchive_school_exam(
     current_user=Depends(RequirePermission("marks.update")),
 ):
     """Bring an archived date sheet back to the list."""
-    return school_exam.archive_school_exam(session, exam_id, current_user, archive=False)
+    return school_exam.archive_school_exam(
+        session, exam_id, current_user, archive=False
+    )
 
 
 @router.post("/school-exams/{exam_id}/publish", response_model=ExamRead)

@@ -123,9 +123,7 @@ def _build(session: Session) -> dict:
     room_a.class_teacher_id = math_employee.id
     session.add(room_a)
     session.add(
-        SubjectTeacher(
-            teacher_id=art_employee.id, classroom_subject_id=art_course.id
-        )
+        SubjectTeacher(teacher_id=art_employee.id, classroom_subject_id=art_course.id)
     )
     session.commit()
 

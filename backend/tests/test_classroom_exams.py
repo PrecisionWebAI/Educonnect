@@ -21,7 +21,6 @@ Runs under pytest and as `python tests/test_classroom_exams.py`.
 """
 
 import importlib
-from tests.exam_helpers import publish
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import uuid4
@@ -70,6 +69,7 @@ from app.domains.auth.models import Permission, Role, RolePermission, UserRole
 from app.domains.main.notifications.models import Notification
 from app.domains.people.staff.models import Employee
 from tests.course_support import section_subject
+from tests.exam_helpers import publish
 
 TODAY = date(2026, 11, 16)
 TOMORROW = TODAY + timedelta(days=1)
@@ -390,7 +390,9 @@ def test_a_teacher_plans_and_marks_only_the_subject_they_hold():
         ),
         data["meera"],
     )
-    assert [paper.classroom_subject_id for paper in planned.papers] == [data["maths"].id]
+    assert [paper.classroom_subject_id for paper in planned.papers] == [
+        data["maths"].id
+    ]
     assert planned.papers[0].can_edit is True
     session.info["school_id"] = data["school"].id
     assert planned.status == "scheduled"

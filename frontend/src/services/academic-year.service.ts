@@ -43,7 +43,5 @@ export async function openAcademicYear(startYear?: number): Promise<AcademicYear
 
 /** Make one academic year the year the screens read. */
 export async function setCurrentAcademicYear(yearId: string): Promise<AcademicYear> {
-    return toCamel<AcademicYear>(
-        await api.patch(`/settings/academic-years/${yearId}/current`),
-    );
+    return toCamel<AcademicYear>(await api.patch(`/settings/academic-years/${yearId}/current`));
 }

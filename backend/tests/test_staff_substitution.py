@@ -161,11 +161,11 @@ def seeded():
 
     principal = _user(session, "Principal One", school.id, ("principal",))
     one_user, one = _person(session, school.id, "EMP-0001", name="Teacher One")
-    two_user, two = _person(session, school.id, "EMP-0002", name="Teacher Two")
-    three_user, three = _person(
+    _two_user, two = _person(session, school.id, "EMP-0002", name="Teacher Two")
+    _three_user, three = _person(
         session, school.id, "EMP-0003", name="Teacher Three", department="Maths"
     )
-    four_user, four = _person(session, school.id, "EMP-0004", name="Teacher Four")
+    _four_user, four = _person(session, school.id, "EMP-0004", name="Teacher Four")
     _, five = _person(
         session, school.id, "EMP-0005", name="Teacher Five", department="Maths"
     )
@@ -183,11 +183,11 @@ def seeded():
     session.refresh(section_b)
 
     room = Classroom(
-        class_id=classname.class_id, section_id=section.section_id, class_teacher_id=one.id
+        class_id=classname.class_id,
+        section_id=section.section_id,
+        class_teacher_id=one.id,
     )
-    other = Classroom(
-        class_id=classname.class_id, section_id=section_b.section_id
-    )
+    other = Classroom(class_id=classname.class_id, section_id=section_b.section_id)
     session.add_all([room, other])
     session.commit()
     for row in (room, other):
@@ -277,7 +277,6 @@ def _payload(seeded, *, substitute=None, period=None):
         absent_employee_id=seeded.one.id,
         substitute_employee_id=(substitute or seeded.two).id,
     )
-
 
 
 # --- the board --------------------------------------------------------------
@@ -404,7 +403,6 @@ def test_a_clash_is_explained_not_hidden(seeded):
     assert seeded.four.id in {row.employee_id for row in second.candidates}
 
 
-
 # --- assigning --------------------------------------------------------------
 
 
@@ -472,7 +470,6 @@ def test_somebody_who_lists_another_subject_can_still_be_assigned(seeded):
     assert result is not None
     assigned = seeded.session.exec(select(SubstitutionAssignment)).all()
     assert [row.substitute_employee_id for row in assigned] == [five.id]
-
 
 
 def test_a_period_is_covered_for_the_day_it_is_taught(seeded):
@@ -677,7 +674,9 @@ def _mark_absent(seeded, employee, day=DAY):
     seeded.session.commit()
 
 
-def test_somebody_marked_absent_on_the_register_is_on_the_board_without_any_leave(seeded):
+def test_somebody_marked_absent_on_the_register_is_on_the_board_without_any_leave(
+    seeded,
+):
     """The Aditi case: no leave filed, but the staff register says Absent."""
     _mark_absent(seeded, seeded.four)
 
@@ -722,7 +721,9 @@ def test_cover_can_be_arranged_for_a_register_absence(seeded):
 
     assert done.substitute_employee_id == seeded.two.id
     request = seeded.session.exec(
-        select(SubstitutionRequest).where(SubstitutionRequest.employee_id == seeded.four.id)
+        select(SubstitutionRequest).where(
+            SubstitutionRequest.employee_id == seeded.four.id
+        )
     ).one()
     assert request.reason == "Absent (staff register)"
     board = service.board(seeded.session, DAY, seeded.principal)
@@ -733,7 +734,9 @@ def test_a_colleague_marked_absent_cannot_stand_in(seeded):
     """Somebody who is not in school is refused, with the reason, not silently skipped."""
     _mark_absent(seeded, seeded.two)
 
-    result = service.candidates_for(seeded.session, seeded.first.id, DAY, seeded.principal)
+    result = service.candidates_for(
+        seeded.session, seeded.first.id, DAY, seeded.principal
+    )
 
     assert seeded.two.id not in {row.employee_id for row in result.candidates}
     why = {row.employee_id: row.reason for row in result.blocked}
@@ -756,9 +759,12 @@ def test_a_closed_day_has_no_cover_sheet(seeded):
 
 def test_cover_cannot_be_arranged_or_offered_on_a_closed_day(seeded):
     with pytest.raises(HTTPException) as offered:
-        service.candidates_for(seeded.session, seeded.first.id, SUNDAY, seeded.principal)
+        service.candidates_for(
+            seeded.session, seeded.first.id, SUNDAY, seeded.principal
+        )
     assert offered.value.status_code == 409
     assert "closed" in offered.value.detail
+
 
 # --- who takes the class's attendance while its class teacher is away ----------
 
@@ -787,9 +793,10 @@ def test_the_board_names_the_class_of_an_away_class_teacher(seeded):
 
     one = next(row for row in board.absences if row.employee_id == seeded.one.id)
     assert one.class_teacher_of == ["Class 9-A"]
-    assert [(row.class_label, row.away_teacher_name, row.is_class_teacher) for row in board.classes] == [
-        ("Class 9-A", "Teacher One", True)
-    ]
+    assert [
+        (row.class_label, row.away_teacher_name, row.is_class_teacher)
+        for row in board.classes
+    ] == [("Class 9-A", "Teacher One", True)]
     row = board.classes[0]
     assert (row.suggested_employee_id, row.access) == (None, None)  # nobody covers yet
 
@@ -829,7 +836,9 @@ def test_a_hand_over_gives_no_access_until_the_office_approves_it(seeded):
     room = _room(seeded)
     assert attendance_access.has_access(seeded.session, two_user, room.id, DAY) is False
 
-    approved = service.approve_attendance_access(seeded.session, done.id, seeded.principal)
+    approved = service.approve_attendance_access(
+        seeded.session, done.id, seeded.principal
+    )
 
     assert approved.status == "Approved"
     assert attendance_access.has_access(seeded.session, two_user, room.id, DAY) is True
@@ -843,15 +852,27 @@ def test_the_access_is_one_class_one_day_and_nothing_wider(seeded):
     service.approve_attendance_access(seeded.session, done.id, seeded.principal)
     two_user = seeded.session.get(User, seeded.two.user_id)
     room = _room(seeded)
-    sister = seeded.session.exec(select(Classroom).where(Classroom.id != room.id)).first()
+    sister = seeded.session.exec(
+        select(Classroom).where(Classroom.id != room.id)
+    ).first()
     three_user = seeded.session.get(User, seeded.three.user_id)
 
     # Another day: no. Another class-section of the same class: no. Somebody else: no.
     other_day = date(2026, 11, 10)
-    assert attendance_access.has_access(seeded.session, two_user, room.id, other_day) is False
-    assert attendance_access.has_access(seeded.session, two_user, sister.id, DAY) is False
-    assert attendance_access.has_access(seeded.session, three_user, room.id, DAY) is False
-    assert attendance_access.has_access(seeded.session, seeded.principal, room.id, DAY) is False
+    assert (
+        attendance_access.has_access(seeded.session, two_user, room.id, other_day)
+        is False
+    )
+    assert (
+        attendance_access.has_access(seeded.session, two_user, sister.id, DAY) is False
+    )
+    assert (
+        attendance_access.has_access(seeded.session, three_user, room.id, DAY) is False
+    )
+    assert (
+        attendance_access.has_access(seeded.session, seeded.principal, room.id, DAY)
+        is False
+    )
 
 
 def test_choosing_somebody_else_resets_the_approval(seeded):
@@ -861,12 +882,17 @@ def test_choosing_somebody_else_resets_the_approval(seeded):
     changed = _hand_over(seeded, seeded.three)  # "other": a different teacher
 
     assert changed.id == first.id  # one hand-over per class per day
-    assert (changed.status, changed.delegate_employee_id) == ("Assigned", seeded.three.id)
+    assert (changed.status, changed.delegate_employee_id) == (
+        "Assigned",
+        seeded.three.id,
+    )
     room = _room(seeded)
     two_user = seeded.session.get(User, seeded.two.user_id)
     three_user = seeded.session.get(User, seeded.three.user_id)
     assert attendance_access.has_access(seeded.session, two_user, room.id, DAY) is False
-    assert attendance_access.has_access(seeded.session, three_user, room.id, DAY) is False
+    assert (
+        attendance_access.has_access(seeded.session, three_user, room.id, DAY) is False
+    )
 
 
 def test_a_hand_over_is_only_for_a_class_whose_teacher_is_away(seeded):
@@ -914,7 +940,9 @@ def test_withdrawing_a_hand_over_takes_the_access_back(seeded):
     service.remove_attendance_access(seeded.session, done.id, seeded.principal)
 
     assert attendance_access.has_access(seeded.session, two_user, room.id, DAY) is False
-    assert service.board(seeded.session, DAY, seeded.principal).classes[0].access is None
+    assert (
+        service.board(seeded.session, DAY, seeded.principal).classes[0].access is None
+    )
 
 
 def test_a_teacher_cannot_hand_over_or_approve(seeded):
@@ -946,7 +974,9 @@ def test_the_class_page_opens_and_the_class_is_listed_for_the_delegate_today(see
 
     room = _room(seeded)
     two_user = seeded.session.get(User, seeded.two.user_id)
-    assert classroom_service.can_open_section(seeded.session, two_user, room.id) is False
+    assert (
+        classroom_service.can_open_section(seeded.session, two_user, room.id) is False
+    )
 
     seeded.session.add(
         ClassAttendanceAccess(

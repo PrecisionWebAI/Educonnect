@@ -13,9 +13,10 @@ const nextConfig: NextConfig = {
      * server; it defaults to the local compose backend.
      */
     async rewrites() {
-        const target = (
-            process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000"
-        ).replace(/\/+$/, "");
+        const target = (process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000").replace(
+            /\/+$/,
+            "",
+        );
         return [{ source: "/api/:path*", destination: `${target}/:path*` }];
     },
 };

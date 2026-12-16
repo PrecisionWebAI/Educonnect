@@ -30,7 +30,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import delete, func
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, func, select
+from sqlmodel import Session, select
 
 from app.core.tenancy import tenant_of
 from app.domains.academic.classroom.academics.models import (

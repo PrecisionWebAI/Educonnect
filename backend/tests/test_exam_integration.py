@@ -15,7 +15,6 @@ What these scenarios pin:
 Runs under pytest.
 """
 
-from tests.exam_helpers import publish
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -38,6 +37,7 @@ from app.domains.academic.classroom.exams.plan.schemas import (
 from app.domains.academic.classroom.students.promotion import direct
 from app.domains.auth.models import UserRole
 from app.domains.main.notifications.models import Notification
+from tests.exam_helpers import publish
 from tests.test_classroom_exams import _role, _teacher
 from tests.test_classroom_students import _student
 from tests.test_classroom_students import memory_session as students_session
@@ -103,9 +103,7 @@ def test_the_teacher_who_takes_it_is_reminded_not_the_assigned_one_when_someone_
     cover, cover_user = _teacher(session, "cover8@test", "EMP-P8-C")
     session.add(UserRole(user_id=cover_user.id, role_id=_role(session, "teacher").id))
     session.commit()
-    make_test(
-        session, data, exam_date=tomorrow(), taken_by_employee_id=cover.id
-    )
+    make_test(session, data, exam_date=tomorrow(), taken_by_employee_id=cover.id)
     service.reminder_job(session)
     assert len(reminders(session, cover_user.id)) == 1
     assert reminders(session, data["meera"].id) == [], "Meera is not taking it"
@@ -157,7 +155,9 @@ def test_the_next_subject_is_still_reminded_after_the_first_has_marks():
     assert session.get(Exam, exam.id).status == "marks_entry"
 
     assert service.reminder_job(session) >= 1, "Science is tomorrow, whatever Maths did"
-    assert any("Science" in n.title for n in reminders(session, data["aarav_parent"].id))
+    assert any(
+        "Science" in n.title for n in reminders(session, data["aarav_parent"].id)
+    )
 
 
 # ----------------------------------------------------------------- promotion
@@ -199,7 +199,10 @@ def _exam_in(session, year, room, student, enrollment, *, with_year=True, audit=
     if audit:
         session.add(
             MarksAudit(
-                marks_id=mark.id, old_value=D("30"), new_value=D("40"), reason="re-total"
+                marks_id=mark.id,
+                old_value=D("30"),
+                new_value=D("40"),
+                reason="re-total",
             )
         )
     session.commit()
@@ -233,7 +236,9 @@ def test_undoing_a_promotion_counts_and_deletes_that_years_marks_and_keeps_the_o
         assert session.exec(select(MarksAudit)).all() == [], "its trail goes with it"
         assert _enrollment(session, a, w["next"]) is None
         kept = session.get(Mark, old_mark.id)
-        assert kept is not None and kept.enrollment_id == old.id, "last year's marks stay"
+        assert kept is not None and kept.enrollment_id == old.id, (
+            "last year's marks stay"
+        )
 
 
 def test_a_mark_tied_to_an_enrollment_goes_with_it_even_when_its_exam_has_no_year():
@@ -248,5 +253,7 @@ def test_a_mark_tied_to_an_enrollment_goes_with_it_even_when_its_exam_has_no_yea
 
         assert direct.preview_depromote(session, [a.id]).marks == 1
         direct.depromote(session, [a.id], confirmed=True)
-        assert session.get(Mark, mark.id) is None, "no mark left pointing at a deleted row"
+        assert session.get(Mark, mark.id) is None, (
+            "no mark left pointing at a deleted row"
+        )
         assert _enrollment(session, a, w["next"]) is None

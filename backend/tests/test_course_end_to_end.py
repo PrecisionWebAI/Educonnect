@@ -129,6 +129,7 @@ def _person(session: Session, role: str, code: str) -> tuple[User, Employee]:
     attach_roles(session, user)
     return user, employee
 
+
 def test_the_course_flow_agrees_with_itself_at_every_step():
     with memory_session() as session:
         seed_permissions(session)
@@ -261,13 +262,9 @@ def test_the_course_flow_agrees_with_itself_at_every_step():
         assert classroom_maths.percent == 100.0
         assert classroom_maths.lesson_plan.approved == 2
 
-        teacher = teacher_course.teacher_detail(
-            session, incoming_employee.id, office
-        )
+        teacher = teacher_course.teacher_detail(session, incoming_employee.id, office)
         assignment = next(
-            row
-            for row in teacher.assignments
-            if row.current and row.subject == "maths"
+            row for row in teacher.assignments if row.current and row.subject == "maths"
         )
         assert (assignment.done, assignment.total, assignment.percent) == (
             2,
@@ -280,8 +277,7 @@ def test_the_course_flow_agrees_with_itself_at_every_step():
         ]
 
         listed = {
-            row.employee_id: row
-            for row in teacher_course.teacher_list(session, office)
+            row.employee_id: row for row in teacher_course.teacher_list(session, office)
         }[incoming_employee.id]
         assert (listed.subjects_count, listed.sections_count) == (2, 2)
         assert listed.pending_approvals == 0
@@ -313,9 +309,7 @@ def test_the_course_flow_agrees_with_itself_at_every_step():
         assert all(message.user_id == owner.id for message in approved + rejected)
 
         past = session.exec(
-            select(SubjectTeacher).where(
-                SubjectTeacher.teacher_id == owner_employee.id
-            )
+            select(SubjectTeacher).where(SubjectTeacher.teacher_id == owner_employee.id)
         ).one()
         assert past.effective_to is not None
 

@@ -100,7 +100,9 @@ def seed(session: Session) -> dict:
     guardians.add_guardian(
         session,
         other.id,
-        GuardianWrite(name="other family", phone="9000000302", email="other.family@test"),
+        GuardianWrite(
+            name="other family", phone="9000000302", email="other.family@test"
+        ),
     )
     return {"child": child, "other": other}
 
@@ -166,7 +168,9 @@ def scenario_new_hire():
 
     read = staff_service.create_profile(session, _hire())
 
-    assert read.credentials is not None, "a new hire must be handed a first-time password"
+    assert read.credentials is not None, (
+        "a new hire must be handed a first-time password"
+    )
     credential = read.credentials[0]
     assert credential.created is True
     assert credential.password, "the first-time password comes back once"
@@ -219,7 +223,9 @@ def scenario_hire_links_a_person_already_on_file():
     assert "teacher" in roles, "the staff role is added"
     assert "guardian" in roles, "their guardian access stays"
 
-    employee = session.exec(select(Employee).where(Employee.user_id == person_id)).first()
+    employee = session.exec(
+        select(Employee).where(Employee.user_id == person_id)
+    ).first()
     assert employee is not None, "the hire writes their staff record"
     assert employee.phone == "9000000301"
     # One person, one contact: the guardian row and the staff row agree.
@@ -247,7 +253,9 @@ def scenario_hire_refuses_somebody_elses_contact():
     )
     assert refusal.status_code == 409, refusal.detail
     assert "other family" in refusal.detail
-    assert session.exec(select(User).where(User.email == "stranger@test")).first() is None
+    assert (
+        session.exec(select(User).where(User.email == "stranger@test")).first() is None
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -261,7 +269,9 @@ def scenario_hire_refuses_a_second_staff_record():
     staff_service.create_profile(session, _hire())
 
     refusal = _refusal(
-        lambda: staff_service.create_profile(session, _hire(full_name="New Teacher Again"))
+        lambda: staff_service.create_profile(
+            session, _hire(full_name="New Teacher Again")
+        )
     )
     assert refusal.status_code == 422, refusal.detail
     assert "staff roll" in refusal.detail
@@ -305,7 +315,9 @@ def scenario_interview_form():
         ),
     )
     assert "already on file" in (same.interview_note or ""), same.interview_note
-    assert len(session.exec(select(HiringCandidate)).all()) == 2, "the walk-in was not written"
+    assert len(session.exec(select(HiringCandidate)).all()) == 2, (
+        "the walk-in was not written"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -339,11 +351,23 @@ def scenario_contact_lookup_payload():
 
 SCENARIOS = (
     ("a new hire gets a login and a staff record", scenario_new_hire),
-    ("hiring a parent links their existing login", scenario_hire_links_a_person_already_on_file),
-    ("another family's number is refused", scenario_hire_refuses_somebody_elses_contact),
-    ("an email already on the staff roll is refused", scenario_hire_refuses_a_second_staff_record),
+    (
+        "hiring a parent links their existing login",
+        scenario_hire_links_a_person_already_on_file,
+    ),
+    (
+        "another family's number is refused",
+        scenario_hire_refuses_somebody_elses_contact,
+    ),
+    (
+        "an email already on the staff roll is refused",
+        scenario_hire_refuses_a_second_staff_record,
+    ),
     ("the interview form follows the contact rule", scenario_interview_form),
-    ("the contact lookup answers with person, roles and children", scenario_contact_lookup_payload),
+    (
+        "the contact lookup answers with person, roles and children",
+        scenario_contact_lookup_payload,
+    ),
 )
 
 
@@ -353,7 +377,7 @@ def run_all() -> int:
     for label, scenario in SCENARIOS:
         try:
             scenario()
-        except Exception as error:  # noqa: BLE001 - the runner reports, it does not raise
+        except Exception as error:
             failures += 1
             print(f"FAIL  {label}: {type(error).__name__}: {error}")
         else:
@@ -391,5 +415,3 @@ def test_interview_form():
 
 def test_contact_lookup_payload():
     scenario_contact_lookup_payload()
-
-

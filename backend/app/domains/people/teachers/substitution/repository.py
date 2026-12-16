@@ -14,10 +14,10 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
+from app.domains.academic.classroom.course.models import ClassroomSubject
 from app.domains.academic.classroom.students.promotion.class_teacher import (
     class_teacher_rooms_for,
 )
-from app.domains.academic.classroom.course.models import ClassroomSubject
 from app.domains.academic.classroom.timetable.models import DayOfWeek, TimetablePeriod
 from app.domains.admin.settings import year_scope
 from app.domains.auth.models import Role, UserRole
@@ -257,7 +257,9 @@ def accesses_on(session: Session, on_date: date) -> list[ClassAttendanceAccess]:
     """Every class-attendance hand-over arranged for one date."""
     return list(
         session.exec(
-            select(ClassAttendanceAccess).where(ClassAttendanceAccess.on_date == on_date)
+            select(ClassAttendanceAccess).where(
+                ClassAttendanceAccess.on_date == on_date
+            )
         ).all()
     )
 

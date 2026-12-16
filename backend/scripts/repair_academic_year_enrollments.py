@@ -56,9 +56,7 @@ def _target_label(value: str | None) -> str:
 
 def _missing(session: Session, year: AcademicYear) -> int:
     """Placed students with no enrollment row for `year`."""
-    have = select(Enrollment.student_id).where(
-        Enrollment.academic_year_id == year.id
-    )
+    have = select(Enrollment.student_id).where(Enrollment.academic_year_id == year.id)
     return len(
         session.exec(
             select(Student.id).where(

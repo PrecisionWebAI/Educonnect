@@ -325,8 +325,7 @@ def mark_bulk(
     # people. It used to check the *teaching* roll only: one accountant in "Mark all
     # present" made the whole call a `404`.
     everyone = {
-        employee.id: employee
-        for employee in teachers_repository.all_employees(session)
+        employee.id: employee for employee in teachers_repository.all_employees(session)
     }
     leaves = repository.staff_leave_on(session, on_date=payload.date)
 
@@ -359,7 +358,9 @@ def mark_bulk(
         employee = on_roll[record.employee_id]
         if record.status == labels.NOT_MARKED:
             # "Not marked": take the day back. Nothing recorded means nothing to undo.
-            removed = repository.remove(session, employee_id=employee.id, day=payload.date)
+            removed = repository.remove(
+                session, employee_id=employee.id, day=payload.date
+            )
             if removed is not None:
                 record_audit(
                     session,
@@ -367,7 +368,9 @@ def mark_bulk(
                     section="attendance",
                     action="deleted",
                     row_id=removed.id,
-                    summary=_audit_summary(payload.date, removed.status, labels.NOT_MARKED),
+                    summary=_audit_summary(
+                        payload.date, removed.status, labels.NOT_MARKED
+                    ),
                     user=user,
                     commit=False,
                 )

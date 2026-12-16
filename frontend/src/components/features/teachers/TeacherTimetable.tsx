@@ -119,8 +119,7 @@ export default function TeacherTimetable({
                                                             className={`tt-cell ${subjectColor(slot.subject)}`}
                                                         >
                                                             <b>
-                                                                {slot.className}{" "}
-                                                                {slot.sectionName}
+                                                                {slot.className} {slot.sectionName}
                                                             </b>
                                                             <span>{slot.subject}</span>
                                                             {slot.room && <span>{slot.room}</span>}

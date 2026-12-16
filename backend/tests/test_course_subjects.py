@@ -271,4 +271,3 @@ def test_another_schools_subject_is_a_404():
                 user=data["principal"],
             )
         assert hidden.value.status_code == 404
-

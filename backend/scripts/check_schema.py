@@ -28,10 +28,11 @@ from sqlalchemy import text
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from sqlmodel import SQLModel  # noqa: E402
+from sqlmodel import SQLModel
 
-from app.core import schema  # noqa: E402
-from app.core.db import engine  # noqa: E402
+from app.core import schema
+from app.core.db import engine
+
 
 # Importing the app turns on SQLAlchemy's statement log; the audit's own lines are
 # what matters here, so the engine's chatter is silenced.

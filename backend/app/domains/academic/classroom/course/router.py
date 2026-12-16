@@ -284,9 +284,7 @@ def read_teacher_course(
     return teacher_course.teacher_detail(session, employee_id, current_user)
 
 
-@router.get(
-    "/teachers/{employee_id}/timetable", response_model=TeacherTimetableRead
-)
+@router.get("/teachers/{employee_id}/timetable", response_model=TeacherTimetableRead)
 def read_teacher_timetable(
     employee_id: UUID,
     session: Session = Depends(get_session),

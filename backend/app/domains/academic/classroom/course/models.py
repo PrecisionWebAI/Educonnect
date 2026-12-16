@@ -35,7 +35,7 @@ from app.core.tenancy import TenantMixin
 from app.domains.auth.models import utcnow
 
 
-class _lower_trim(FunctionElement):  # noqa: N801 - reads like the SQL function
+class _lower_trim(FunctionElement):
     """`lower(trim(x))`, spelled the way each database stores it.
 
     PostgreSQL rewrites `trim(x)` to `TRIM(BOTH FROM x)` when it saves an expression

@@ -1,4 +1,4 @@
-﻿"""The staff profile: what it answers, who may change it, and what it refuses.
+"""The staff profile: what it answers, who may change it, and what it refuses.
 
 Each test here is a rule a profile drawer has to get right, and each one is
 invisible in the browser when it is wrong:
@@ -315,7 +315,9 @@ def test_a_row_of_another_employee_is_not_found():
         one = profile.require_employee(session, ids["one_row"].id, ids["principal"])
         two = profile.require_employee(session, ids["two_row"].id, ids["principal"])
 
-        row = profile.add_qualification(session, one, QualificationCreate(degree="M.Sc"))
+        row = profile.add_qualification(
+            session, one, QualificationCreate(degree="M.Sc")
+        )
         with pytest.raises(HTTPException) as caught:
             profile.delete_qualification(session, two, row.id)
         assert caught.value.status_code == 404
@@ -406,8 +408,3 @@ def test_a_designation_change_is_appended_to_the_history():
             ids["principal"],
         )
         assert len(profile.reads(session, employee.id).history) == 1
-
-
-
-
-

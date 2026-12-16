@@ -151,12 +151,20 @@ def test_a_custom_grade_brings_its_percentage_and_stays_on_this_papers_copy():
 
 def test_a_custom_grade_is_a_letter_then_a_letter_or_a_number_and_is_stored_in_capitals():
     line = marking.resolve_pass_line(
-        mode="grade", total=D(100), ladder=LADDER, passing_grade="pq", custom_min_percent="35"
+        mode="grade",
+        total=D(100),
+        ladder=LADDER,
+        passing_grade="pq",
+        custom_min_percent="35",
     )
     assert line.passing_grade == "PQ"
     for fine, kept in (("p", "P"), ("c1", "C1")):
         ok = marking.resolve_pass_line(
-            mode="grade", total=D(100), ladder=LADDER, passing_grade=fine, custom_min_percent="35"
+            mode="grade",
+            total=D(100),
+            ladder=LADDER,
+            passing_grade=fine,
+            custom_min_percent="35",
         )
         assert ok.passing_grade == kept
     for bad in ("PQR", "1P", "1", "P!", "É"):
@@ -181,10 +189,10 @@ def test_pass_and_fail_follow_the_mode_and_absent_is_neither():
     def run(obtained, total, **kw):
         return marking.is_pass(obtained, D(total), **kw)
 
-    marks = dict(mode="marks", passing_marks=D("16.5"), pass_percent=D(33))
+    marks = {"mode": "marks", "passing_marks": D("16.5"), "pass_percent": D(33)}
     assert run(D("16.5"), 50, **marks) is True
     assert run(D(16), 50, **marks) is False
-    grade = dict(mode="grade", passing_marks=None, pass_percent=D(40))
+    grade = {"mode": "grade", "passing_marks": None, "pass_percent": D(40)}
     assert run(D(20), 50, **grade) is True
     assert run(D(19), 50, **grade) is False
     assert run(None, 50, **marks) is None, "absent is neither pass nor fail"

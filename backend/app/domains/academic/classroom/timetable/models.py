@@ -8,6 +8,8 @@ from sqlmodel import Field, SQLModel
 from app.core.ids import UUIDMixin
 from app.core.tenancy import TenantMixin
 
+from . import history  # noqa: F401 - registers model events that fill the ledger
+
 
 class DayOfWeek(enum.StrEnum):
     monday = "monday"
@@ -101,9 +103,6 @@ class TimetablePeriodHistory(TenantMixin, UUIDMixin, SQLModel, table=True):
     end_time: time
     valid_from: date
     valid_to: date | None = None
-
-
-from . import history  # noqa: E402,F401 - registers the model events that fill the ledger
 
 
 class BellScheduleBase(SQLModel):

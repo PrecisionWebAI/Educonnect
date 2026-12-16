@@ -60,7 +60,7 @@ def section_subject(
     return row
 
 
-class named_subject:  # noqa: N801 - reads like a value at the call sites
+class named_subject:
     """A subject that is only a **name**.
 
     A section subject has no school-wide row behind it any more; tests that used to

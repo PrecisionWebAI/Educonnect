@@ -58,7 +58,7 @@ def _percent(collected: float, expected: float) -> float | None:
 
 
 #: Reads run side by side at most this wide (each takes a connection of its own).
-_PARALLEL_READS = 6
+_PARALLEL_READS = 4
 
 #: What a worker session must know to see the same school and year as the request's.
 _SESSION_CONTEXT = ("school_id", "academic_year_id", "_academic_year_cache")
@@ -894,7 +894,9 @@ def classroom_cards(session: Session, user: User) -> list[ClassroomItem]:
     handed = approved_for(session, user, date.today())
     if handed:
         class_names = labels_by_section(session, [row.classroom_id for row in handed])
-        teacher_names = employee_names(session, [row.class_teacher_id for row in handed])
+        teacher_names = employee_names(
+            session, [row.class_teacher_id for row in handed]
+        )
         for row in handed:
             label = class_names.get(row.classroom_id, "")
             cards.append(
@@ -929,7 +931,7 @@ def lesson_detail(session: Session, user: User) -> LessonDetail:
             homework="No homework set yet",
         )
 
-    assignment, classroom, section, subject, _ = rows[0]
+    _assignment, classroom, section, subject, _ = rows[0]
     room_id = subject.classroom_id
     period = _next_period(session, room_id, subject.id)
     homework = _latest_homework(session, room_id, subject.id)

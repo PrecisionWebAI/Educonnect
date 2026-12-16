@@ -39,7 +39,6 @@ async def lifespan(_app: FastAPI):
         print("[startup] application stopped")
 
 
-
 app = FastAPI(
     title="EduVerse API",
     description="Backend API for the EduVerse School Automation Platform",

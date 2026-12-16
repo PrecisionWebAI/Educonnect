@@ -463,7 +463,7 @@ def preview_depromote(
         if found is None:
             _skip(skipped, names, student_id, "Nothing to undo.")
             continue
-        source, created = found
+        _source, created = found
         attendance = fees = marks = 0
         if created is not None:
             # Everything that grew out of the promotion goes with it, later years included.
@@ -627,7 +627,7 @@ def demote(
                     "Already has a next-year outcome; undo it first.",
                 )
                 continue
-            room, klass, _section = _room(session, enrollment.classroom_id)
+            _room_id, klass, _section = _room(session, enrollment.classroom_id)
             index = position.get(klass.class_id, -1)
             if index <= 0:
                 _skip(skipped, names, student_id, f"No class below {klass.classname}.")
@@ -682,7 +682,7 @@ def _split_undo(
 def preview_undo(session: Session, student_ids: list[UUID]) -> DepromotePreviewRead:
     """What undoing would delete (nothing is changed); a move back deletes nothing."""
     student_ids = _dedupe(student_ids)
-    moved, next_year, nothing = _split_undo(session, student_ids)
+    _moved, next_year, nothing = _split_undo(session, student_ids)
     preview = preview_depromote(session, next_year)
     names = _names(session, nothing)
     skipped = list(preview.skipped)

@@ -29,7 +29,7 @@ def school_pass_percent(session: Session) -> Decimal:
     raw = setting_values.get_value(session, "exam.pass_percent")
     try:
         value = Decimal(str(raw).strip())
-    except (InvalidOperation, TypeError):
+    except InvalidOperation, TypeError:
         return marking.DEFAULT_PASS_PERCENT
     if value < 0 or value > 100:
         return marking.DEFAULT_PASS_PERCENT

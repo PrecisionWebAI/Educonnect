@@ -298,10 +298,7 @@ export function utilisationShares(
 ): UtilisationShares {
     if (capacity <= 0) return { classes: 0, substitutions: 0, total: 0 };
     const own = Math.min(100, Math.max(0, Math.round((classes / capacity) * 100)));
-    const cover = Math.min(
-        100 - own,
-        Math.max(0, Math.round((substitutions / capacity) * 100)),
-    );
+    const cover = Math.min(100 - own, Math.max(0, Math.round((substitutions / capacity) * 100)));
     return { classes: own, substitutions: cover, total: own + cover };
 }
 
@@ -369,14 +366,9 @@ const byLabel = (a: FilterOption, b: FilterOption) =>
  * offers what exists: teachers and departments and subjects A to Z, class-sections in school
  * order (the class's `level`, then the section letter - "Class 2" before "Class 10").
  */
-export function filterOptions(
-    rows: CourseTeacherRow[],
-    field: TeacherFilterField,
-): FilterOption[] {
+export function filterOptions(rows: CourseTeacherRow[], field: TeacherFilterField): FilterOption[] {
     if (field === "teacher") {
-        return rows
-            .map((row) => ({ value: row.employeeId, label: row.name }))
-            .sort(byLabel);
+        return rows.map((row) => ({ value: row.employeeId, label: row.name })).sort(byLabel);
     }
     if (field === "department") {
         // Once each however it was typed: "Science", "science " and "SCIENCE" are one
@@ -434,12 +426,7 @@ export function matchesFilter(row: CourseTeacherRow, filter: TeacherFilter | nul
 
 /** What the Sort by dropdown can order by. */
 export type TeacherSortKey =
-    | "chapters"
-    | "periods"
-    | "load"
-    | "classes"
-    | "substitution"
-    | "utilisation";
+    "chapters" | "periods" | "load" | "classes" | "substitution" | "utilisation";
 
 export type SortDirection = "asc" | "desc";
 

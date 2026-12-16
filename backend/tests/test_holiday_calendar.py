@@ -844,7 +844,7 @@ def test_the_nth_saturday_rule_closes_only_that_week() -> None:
         seed(session)
         first_saturday = date(2026, 11, 7)
         second_saturday = date(2026, 11, 14)
-        assert SAT == date(2026, 11, 21), "the third Saturday of November 2026"
+        assert date(2026, 11, 21) == SAT, "the third Saturday of November 2026"
 
         assert holiday_service.set_weekly_off(session, [6], ["5#1"]) == [6]
         assert school_calendar.nth_off_list(session) == ["5#1"]

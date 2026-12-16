@@ -8,10 +8,7 @@ import { canManageAcademicYear } from "@/lib/academic-year/view";
 import { getCurrentAcademicYear } from "@/services";
 import { useAuth } from "@/providers/auth-context";
 
-import {
-    AcademicYearContext,
-    type AcademicYearContextValue,
-} from "./academic-year-context";
+import { AcademicYearContext, type AcademicYearContextValue } from "./academic-year-context";
 
 /**
  * Holds the one academic year every screen reads.
@@ -48,9 +45,5 @@ export function AcademicYearProvider({ children }: { children: ReactNode }) {
         [query.data, query.error, query.isLoading, refresh, user?.permissions, user?.roles],
     );
 
-    return (
-        <AcademicYearContext.Provider value={value}>
-            {children}
-        </AcademicYearContext.Provider>
-    );
+    return <AcademicYearContext.Provider value={value}>{children}</AcademicYearContext.Provider>;
 }

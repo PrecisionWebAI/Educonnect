@@ -253,4 +253,4 @@ def enrollments_in_year(
             Enrollment.student_id.in_(student_ids),
         )
     ).all()
-    return {student_id: enrollment_id for student_id, enrollment_id in rows}
+    return dict(rows)

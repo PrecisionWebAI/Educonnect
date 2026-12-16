@@ -100,8 +100,7 @@ def list_candidates(
         candidates = [
             candidate
             for candidate in candidates
-            if candidate.applied_on is not None
-            and start <= candidate.applied_on <= end
+            if candidate.applied_on is not None and start <= candidate.applied_on <= end
         ]
     return [_read(candidate) for candidate in candidates]
 
@@ -309,7 +308,9 @@ def subject_suggestions(session: Session) -> list[str]:
         if isinstance(parsed, list):
             return _clean_suggestions([str(item) for item in parsed])
 
-    statement = select(ClassroomSubject.name).where(ClassroomSubject.status == COURSE_ACTIVE)
+    statement = select(ClassroomSubject.name).where(
+        ClassroomSubject.status == COURSE_ACTIVE
+    )
     year_id = current_academic_year_id(session)
     if year_id is not None:
         statement = statement.where(ClassroomSubject.academic_year_id == year_id)

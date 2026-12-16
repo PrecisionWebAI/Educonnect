@@ -64,7 +64,7 @@ def test_exam_types_are_the_ones_in_the_spec():
     # A school exam is never a class test, and a class test is not in its dropdown.
     assert "class_test" not in SCHOOL_EXAM_TYPES
     assert ExamType.custom in [ExamType(word) for word in SCHOOL_EXAM_TYPES]
-    assert PASS_MODES == (PassMode.marks.value, PassMode.grade.value)
+    assert (PassMode.marks.value, PassMode.grade.value) == PASS_MODES
 
 
 def test_new_columns_are_all_optional_so_old_rows_read_unchanged():

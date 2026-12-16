@@ -11,10 +11,10 @@ from . import service
 from .schemas import (
     BellScheduleWrite,
     BellSlotRead,
-    WeekOffRead,
     TimetablePeriodCreate,
     TimetablePeriodRead,
     TimetableSlotRead,
+    WeekOffRead,
 )
 
 router = APIRouter()

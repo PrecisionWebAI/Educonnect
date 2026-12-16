@@ -239,7 +239,9 @@ def test_the_score_renormalises_over_what_is_known():
 
 
 def test_nothing_recorded_is_none_not_zero():
-    components = service._components(attendance=None, workload=(0, 0, "timetable"), course=None)
+    components = service._components(
+        attendance=None, workload=(0, 0, "timetable"), course=None
+    )
 
     assert all(item.value is None for item in components)
     assert service._score(components) is None
@@ -251,4 +253,3 @@ def test_a_staff_row_has_no_timetable_or_plan_components():
 
     assert [item.key for item in components] == ["attendance"]
     assert service._score(components) is None
-

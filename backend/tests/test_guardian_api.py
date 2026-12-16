@@ -149,7 +149,9 @@ def check_a_siblings_parent_is_linked_not_duplicated(session: Session) -> None:
     linked = guardians.add_guardian(
         session,
         data["second"].id,
-        GuardianWrite(name="first parent", phone="9000000101", email="first.parent@test"),
+        GuardianWrite(
+            name="first parent", phone="9000000101", email="first.parent@test"
+        ),
     )
 
     assert linked.guardianId == first.guardianId
@@ -208,9 +210,7 @@ def check_removing_keeps_the_person_and_moves_primary(session: Session) -> None:
     added = guardians.add_guardian(session, data["first"].id, _write())
 
     # The primary contact leaves: the guardian left on file takes over.
-    result = guardians.remove_guardian(
-        session, data["first"].id, first.guardianId
-    )
+    result = guardians.remove_guardian(session, data["first"].id, first.guardianId)
     assert result.removed is True
     assert result.primaryMovedTo == "second parent"
 
@@ -220,12 +220,17 @@ def check_removing_keeps_the_person_and_moves_primary(session: Session) -> None:
 
     # The person survives: their row and their login are still there.
     assert session.get(Guardian, first.guardianId) is not None
-    assert session.exec(
-        select(StudentGuardianRelationship).where(
-            StudentGuardianRelationship.guardian_id == first.guardianId
-        )
-    ).first() is None
-    assert session.get(User, session.get(Guardian, first.guardianId).user_id) is not None
+    assert (
+        session.exec(
+            select(StudentGuardianRelationship).where(
+                StudentGuardianRelationship.guardian_id == first.guardianId
+            )
+        ).first()
+        is None
+    )
+    assert (
+        session.get(User, session.get(Guardian, first.guardianId).user_id) is not None
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -278,5 +283,3 @@ SCENARIOS = (
         check_removing_keeps_the_person_and_moves_primary,
     ),
 )
-
-

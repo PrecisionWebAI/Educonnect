@@ -15,10 +15,10 @@ from decimal import Decimal
 from sqlalchemy import event
 
 from app.domains.academic.classroom.exams.plan import service
+from tests.course_support import section_subject
 from tests.test_classroom_exams import _room, _student
 from tests.test_exam_class_test import world
 from tests.test_exam_marks_entry import entry, make_test, save
-from tests.course_support import section_subject
 
 D = Decimal
 
@@ -56,12 +56,16 @@ def test_the_exam_list_costs_the_same_for_two_exams_as_for_twelve():
 
     more_tests(session, data, 2)
     small = {
-        who: count_statements(session, lambda w=who: service.list_exams(session, data[w]))
+        who: count_statements(
+            session, lambda w=who: service.list_exams(session, data[w])
+        )
         for who in ("office", "meera", "aarav_parent")
     }
     more_tests(session, data, 10, start=10)
     big = {
-        who: count_statements(session, lambda w=who: service.list_exams(session, data[w]))
+        who: count_statements(
+            session, lambda w=who: service.list_exams(session, data[w])
+        )
         for who in ("office", "meera", "aarav_parent")
     }
     assert big == small, f"{small} vs {big} statements for 2 vs 12 exams"
@@ -77,7 +81,12 @@ def test_the_marks_sheet_costs_the_same_for_four_children_as_for_twenty_four():
     )
 
     kids = [_student(session, f"kid {n}", f"P9-{n}", data["room"]) for n in range(20)]
-    save(session, paper.id, [entry(kid, 10 + n % 30) for n, kid in enumerate(kids)], data["meera"])
+    save(
+        session,
+        paper.id,
+        [entry(kid, 10 + n % 30) for n, kid in enumerate(kids)],
+        data["meera"],
+    )
     big = count_statements(
         session, lambda: service.paper_marks(session, paper.id, data["meera"])
     )
@@ -94,7 +103,11 @@ def test_the_exam_read_costs_the_same_for_one_section_as_for_eight():
 
     rooms = [data["room"]]
     for letter in "BCDEFGH":
-        room = data["other_room"] if letter == "B" else _room(session, "Class 9", letter, 9)
+        room = (
+            data["other_room"]
+            if letter == "B"
+            else _room(session, "Class 9", letter, 9)
+        )
         if letter != "B":
             section_subject(session, room.id, "Mathematics", code="MTH")
         rooms.append(room)
@@ -124,8 +137,15 @@ def test_publishing_costs_a_few_statements_per_child_and_no_more():
             session, data, exam_date=date(2026, 12, 1) + timedelta(days=n_kids)
         )
         paper = exam.papers[0]
-        kids = [_student(session, f"p{n_kids}-{n}", f"P9P{n_kids}-{n}", data["room"]) for n in range(n_kids)]
-        everyone = list(service._section_students(session, session.get(service.ExamPaper, paper.id)).values())
+        [
+            _student(session, f"p{n_kids}-{n}", f"P9P{n_kids}-{n}", data["room"])
+            for n in range(n_kids)
+        ]
+        everyone = list(
+            service._section_students(
+                session, session.get(service.ExamPaper, paper.id)
+            ).values()
+        )
         save(session, paper.id, [entry(kid, 20) for kid in everyone], data["meera"])
         return count_statements(
             session, lambda: service.publish_paper(session, paper.id, data["meera"])
@@ -135,4 +155,6 @@ def test_publishing_costs_a_few_statements_per_child_and_no_more():
     few = publish(4)
     many = publish(24)
     per_child = (many - few) / 20
-    assert per_child <= 6, f"{per_child:.1f} statements per extra child ({few} -> {many})"
+    assert per_child <= 6, (
+        f"{per_child:.1f} statements per extra child ({few} -> {many})"
+    )

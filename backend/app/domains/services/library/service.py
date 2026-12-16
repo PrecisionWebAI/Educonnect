@@ -41,7 +41,11 @@ def list_library_issues(session: Session) -> list[BookIssue]:
     for issue in session.exec(statement).all():
         book = session.get(LibraryBookModel, issue.book_id)
         student = session.get(Student, issue.student_id) if issue.student_id else None
-        user = session.get(User, student.user_id) if (student and student.user_id) else None
+        user = (
+            session.get(User, student.user_id)
+            if (student and student.user_id)
+            else None
+        )
         items.append(
             BookIssue(
                 id=issue.id,  # type: ignore[arg-type]

@@ -90,7 +90,9 @@ def class_teacher_rooms_for(
 
     if year_id is not None:
         open_rows = session.exec(
-            select(ClassTeacherAssignment.teacher_id, ClassTeacherAssignment.classroom_id).where(
+            select(
+                ClassTeacherAssignment.teacher_id, ClassTeacherAssignment.classroom_id
+            ).where(
                 ClassTeacherAssignment.academic_year_id == year_id,
                 ClassTeacherAssignment.effective_to.is_(None),
             )

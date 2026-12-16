@@ -34,6 +34,7 @@ Consequences worth knowing:
 
 from collections.abc import Iterable
 from uuid import UUID
+
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import Session as _Session  # noqa: F401  (documented above)
 from sqlmodel import Field, SQLModel

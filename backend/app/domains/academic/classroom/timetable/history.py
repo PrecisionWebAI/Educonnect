@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, event, inspect, insert, or_, update
+from sqlalchemy import delete, event, insert, inspect, or_, update
 from sqlmodel import Session, select
 
 from .models import TimetablePeriod, TimetablePeriodHistory

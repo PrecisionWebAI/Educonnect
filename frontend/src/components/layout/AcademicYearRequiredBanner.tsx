@@ -16,11 +16,7 @@ import { openAcademicYear } from "@/services";
  * write is blocked and gives a manager the same server-side bootstrap the navbar
  * uses. Non-managers get the read-only sentence and no button.
  */
-export default function AcademicYearRequiredBanner({
-    className = "",
-}: {
-    className?: string;
-}) {
+export default function AcademicYearRequiredBanner({ className = "" }: { className?: string }) {
     const { current, isLoading, canManage, refresh } = useAcademicYear();
     const { user } = useAuth();
     const queryClient = useQueryClient();
@@ -35,12 +31,12 @@ export default function AcademicYearRequiredBanner({
         return (
             <div
                 role="status"
-                className={`border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200 rounded-lg border p-4 text-sm ${className}`}
+                className={`rounded-lg border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200 ${className}`}
             >
                 <p className="font-semibold">Select a school first.</p>
                 <p className="mt-1 opacity-80">
-                    Academic years belong to a school. Choose a school from the
-                    selector at the top of the page.
+                    Academic years belong to a school. Choose a school from the selector at the top
+                    of the page.
                 </p>
             </div>
         );
@@ -63,7 +59,7 @@ export default function AcademicYearRequiredBanner({
     return (
         <div
             role="status"
-            className={`border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200 rounded-lg border p-4 text-sm ${className}`}
+            className={`rounded-lg border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200 ${className}`}
         >
             <p className="font-semibold">No academic year is open.</p>
             <p className="mt-1 opacity-80">

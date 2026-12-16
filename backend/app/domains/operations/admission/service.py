@@ -206,9 +206,7 @@ def get_applications(
     return reads
 
 
-def stats(
-    session: Session, academic_year_id: UUID | None = None
-) -> AdmissionStats:
+def stats(session: Session, academic_year_id: UUID | None = None) -> AdmissionStats:
     """The Admission screen's four tiles - counted by the database, for this school.
 
     Deliberately **not** derived from `get_applications`: that is a list, and a list

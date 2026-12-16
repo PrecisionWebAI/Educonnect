@@ -122,7 +122,9 @@ def check_a_family_may_not_manage_fee_structures(session: Session) -> None:
     student = _login(session, "child@test.com", "Child", "student")
     guardian = _login(session, "parent@test.com", "Parent", "guardian")
 
-    assert AuthorizationService.has_permission(student, "fees.manage_structure") is False
+    assert (
+        AuthorizationService.has_permission(student, "fees.manage_structure") is False
+    )
     assert (
         AuthorizationService.has_permission(guardian, "fees.manage_structure") is False
     )

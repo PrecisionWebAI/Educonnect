@@ -89,8 +89,7 @@ export default function StudentsPage() {
     const displayStudents = useMemo(() => {
         if (!isParentUser && !isStudentUser) return students ?? [];
         return (students ?? []).filter(
-            (s) =>
-                Boolean(user?.id) && (s.guardianUserId === user?.id || s.user_id === user?.id),
+            (s) => Boolean(user?.id) && (s.guardianUserId === user?.id || s.user_id === user?.id),
         );
     }, [students, isParentUser, isStudentUser, user]);
 

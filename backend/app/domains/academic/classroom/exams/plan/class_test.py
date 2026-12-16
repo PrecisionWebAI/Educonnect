@@ -133,14 +133,14 @@ def _class_test_or_404(session: Session, exam_id: UUID) -> Exam:
 def _papers_of(session: Session, exam: Exam) -> list[ExamPaper]:
     return list(
         session.exec(
-            select(ExamPaper)
-            .where(ExamPaper.exam_id == exam.id)
-            .order_by(ExamPaper.id)
+            select(ExamPaper).where(ExamPaper.exam_id == exam.id).order_by(ExamPaper.id)
         ).all()
     )
 
 
-def _courses_of(session: Session, papers: list[ExamPaper]) -> dict[UUID, ClassroomSubject]:
+def _courses_of(
+    session: Session, papers: list[ExamPaper]
+) -> dict[UUID, ClassroomSubject]:
     if not papers:
         return {}
     return {
@@ -318,14 +318,15 @@ def _duplicates(
     if not rows:
         return []
     labels = labels_by_section(session, [course.classroom_id for _, _, course in rows])
-    creator_ids = {exam.created_by_user_id for _, exam, _ in rows if exam.created_by_user_id}
+    creator_ids = {
+        exam.created_by_user_id for _, exam, _ in rows if exam.created_by_user_id
+    }
     creators = (
-        {
-            uid: name
-            for uid, name in session.exec(
+        dict(
+            session.exec(
                 select(User.id, User.full_name).where(User.id.in_(creator_ids))
             ).all()
-        }
+        )
         if creator_ids
         else {}
     )
@@ -498,7 +499,9 @@ def update_class_test(
 
     # --- total marks (never below a mark already entered)
     new_total = (
-        Decimal(str(payload.total_marks)) if payload.total_marks is not None else old_total
+        Decimal(str(payload.total_marks))
+        if payload.total_marks is not None
+        else old_total
     )
     total_changed = new_total != old_total
     if total_changed:
@@ -535,7 +538,9 @@ def update_class_test(
             and Decimal(str(first.passing_marks))
             != marking.default_pass_marks(old_total, setup.school_pass_percent(session))
         ):
-            passing_marks = Decimal(str(first.passing_marks))  # the teacher's own number stays
+            passing_marks = Decimal(
+                str(first.passing_marks)
+            )  # the teacher's own number stays
         line = _pass_line(
             session,
             new_total,
@@ -566,9 +571,7 @@ def update_class_test(
 
     # --- sections
     labels_now = labels_by_section(session, [c.classroom_id for c in courses.values()])
-    kept_by_room = {
-        courses[p.classroom_subject_id].classroom_id: p for p in papers
-    }
+    kept_by_room = {courses[p.classroom_subject_id].classroom_id: p for p in papers}
     removed_rooms: set[UUID] = set()
     added_courses: list[ClassroomSubject] = []
     if payload.section_ids is not None:
@@ -600,7 +603,10 @@ def update_class_test(
             parts = []
             if added_courses:
                 parts.append(
-                    "added " + ", ".join(added_labels.get(c.classroom_id, "") for c in added_courses)
+                    "added "
+                    + ", ".join(
+                        added_labels.get(c.classroom_id, "") for c in added_courses
+                    )
                 )
             if removed_rooms:
                 parts.append(
@@ -702,9 +708,11 @@ def update_class_test(
 
     # --- tell the families
     families = _families(session, {c.classroom_id for c in sections_in_play})
-    revision = _revision(session, EVENT_RESCHEDULED, exam.id) + _revision(
-        session, EVENT_UPDATED, exam.id
-    ) + _revision(session, EVENT_NOTE_CHANGED, exam.id)
+    revision = (
+        _revision(session, EVENT_RESCHEDULED, exam.id)
+        + _revision(session, EVENT_UPDATED, exam.id)
+        + _revision(session, EVENT_NOTE_CHANGED, exam.id)
+    )
     if date_changed:
         body = f"The {subject} class test has moved to {_day(new_date)} (was {_day(old_date)})."
         if changes:
@@ -712,18 +720,26 @@ def update_class_test(
         if note_changed:
             body += " The note for families changed."
         _tell(
-            session, exam.id, families,
+            session,
+            exam.id,
+            families,
             event=EVENT_RESCHEDULED,
             title=f"Class Test rescheduled: {subject}",
             body=body,
             key=f"{EVENT_RESCHEDULED}:{exam.id}:{revision}",
         )
     elif changes:
-        body = f"The {subject} class test on {_day(new_date)} changed: " + "; ".join(changes) + "."
+        body = (
+            f"The {subject} class test on {_day(new_date)} changed: "
+            + "; ".join(changes)
+            + "."
+        )
         if note_changed:
             body += " The note for families changed."
         _tell(
-            session, exam.id, families,
+            session,
+            exam.id,
+            families,
             event=EVENT_UPDATED,
             title=f"Class Test updated: {subject}",
             body=body,
@@ -731,7 +747,9 @@ def update_class_test(
         )
     elif note_changed:
         _tell(
-            session, exam.id, families,
+            session,
+            exam.id,
+            families,
             event=EVENT_NOTE_CHANGED,
             title=f"Class Test note changed: {subject}",
             body=f"The note for families on the {subject} class test has changed.",
@@ -739,7 +757,9 @@ def update_class_test(
         )
     if removed_students:
         _tell(
-            session, exam.id, removed_students,
+            session,
+            exam.id,
+            removed_students,
             event=EVENT_CANCELLED,
             title=f"Class Test cancelled: {subject}",
             body=f"The {subject} class test on {_day(old_date)} no longer includes your section.",
@@ -807,9 +827,12 @@ def delete_class_test(session: Session, exam_id: UUID, user) -> None:
     papers = _papers_of(session, exam)
     courses = _courses_of(session, papers)
     _require_manage(session, user, list(courses.values()))
-    if papers and session.exec(
-        select(Mark.id).where(Mark.exam_paper_id.in_([p.id for p in papers]))
-    ).first():
+    if (
+        papers
+        and session.exec(
+            select(Mark.id).where(Mark.exam_paper_id.in_([p.id for p in papers]))
+        ).first()
+    ):
         raise HTTPException(
             status_code=409,
             detail="Marks are already entered for this test, so it cannot be deleted. Cancel it instead.",

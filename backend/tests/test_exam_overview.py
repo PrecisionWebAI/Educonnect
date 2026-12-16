@@ -17,7 +17,6 @@ What these scenarios pin (see `plan/overview.py`):
 Runs under pytest.
 """
 
-from tests.exam_helpers import publish as publish_filled
 from datetime import date
 from decimal import Decimal
 
@@ -28,12 +27,12 @@ from app.domains.academic.classroom.exams.plan import (
     class_test,
     overview,
     school_exam,
-    service,
 )
 from app.domains.academic.classroom.exams.plan.schemas import (
     SchoolExamCreateIn,
     SchoolExamRowIn,
 )
+from tests.exam_helpers import publish as publish_filled
 from tests.test_classroom_exams import _user
 from tests.test_exam_class_test import world
 from tests.test_exam_marks_entry import entry, make_test, save
@@ -49,7 +48,9 @@ def publish(session, exam, user):
         publish_filled(session, paper.id, user)
 
 
-def scheduled_with_marks(session, data, *, total, day, marks, subject="maths", user=None, **over):
+def scheduled_with_marks(
+    session, data, *, total, day, marks, subject="maths", user=None, **over
+):
     """A class test whose marks are saved (not published); `marks` = {student: score|'A'}."""
     exam = make_test(
         session,
@@ -82,16 +83,27 @@ def results():
     session, data = world()
     # Science has no assigned teacher: the office schedules it and names who takes it.
     ct1 = scheduled_with_marks(
-        session, data, total=50, day=date(2026, 12, 1),
+        session,
+        data,
+        total=50,
+        day=date(2026, 12, 1),
         marks={"aarav": 45, "kabir": 10, "ishaan": "A"},
     )
     ct2 = scheduled_with_marks(
-        session, data, total=20, day=date(2026, 12, 8),
+        session,
+        data,
+        total=20,
+        day=date(2026, 12, 8),
         marks={"aarav": 10, "kabir": 18, "ishaan": 0},
     )
     ct3 = scheduled_with_marks(
-        session, data, total=30, day=date(2026, 12, 15), subject="science",
-        user=data["office"], taken_by_employee_id=data["employee"].id,
+        session,
+        data,
+        total=30,
+        day=date(2026, 12, 15),
+        subject="science",
+        user=data["office"],
+        taken_by_employee_id=data["employee"].id,
         marks={"aarav": 24, "kabir": 12},
     )
     for exam in (ct1, ct2, ct3):
@@ -162,9 +174,13 @@ def test_the_class_view_figures_ignore_the_absent_child():
 # ------------------------------------------------------------ the class view
 
 
-def test_the_class_view_has_every_test_and_every_childs_subject_wise_and_overall(results):
+def test_the_class_view_has_every_test_and_every_childs_subject_wise_and_overall(
+    results,
+):
     session, data, _ = results
-    out = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    out = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     assert out.view == "section" and out.kind == "class_test"
     assert len(out.tests) == 3 and out.unpublished == 0
 
@@ -182,8 +198,10 @@ def test_the_class_view_has_every_test_and_every_childs_subject_wise_and_overall
 
 
 def test_an_absent_child_is_shown_as_absent_and_kept_out_of_the_percentage(results):
-    session, data, (ct1, ct2, _) = results
-    out = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    session, data, (ct1, _ct2, _) = results
+    out = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     ishaan = student_block(out, data["ishaan"])
     first = next(e for e in ishaan.entries if e.paper_id == ct1.papers[0].id)
     assert first.absent is True and first.obtained is None and first.passed is None
@@ -195,7 +213,9 @@ def test_an_absent_child_is_shown_as_absent_and_kept_out_of_the_percentage(resul
 
 def test_each_test_shows_the_class_average_highest_lowest_and_pass_fail(results):
     session, data, (ct1, ct2, _) = results
-    out = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    out = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     column = next(t for t in out.tests if t.paper_id == ct1.papers[0].id)
     stats = column.stats
     # a child with nothing entered is marked absent by the helper so the paper can publish
@@ -211,28 +231,42 @@ def test_each_test_shows_the_class_average_highest_lowest_and_pass_fail(results)
 def test_every_child_is_judged_by_that_tests_own_pass_line():
     session, data = world()
     strict = scheduled_with_marks(
-        session, data, total=100, day=date(2026, 12, 1), passing_marks=D("60"),
+        session,
+        data,
+        total=100,
+        day=date(2026, 12, 1),
+        passing_marks=D("60"),
         marks={"aarav": 50},
     )
     lenient = scheduled_with_marks(
-        session, data, total=100, day=date(2026, 12, 2), passing_marks=D("40"),
+        session,
+        data,
+        total=100,
+        day=date(2026, 12, 2),
+        passing_marks=D("40"),
         marks={"aarav": 50},
     )
     publish(session, strict, data["meera"])
     publish(session, lenient, data["meera"])
-    out = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    out = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     entries = {e.paper_id: e for e in student_block(out, data["aarav"]).entries}
     assert entries[strict.papers[0].id].passed is False
     assert entries[lenient.papers[0].id].passed is True
     assert student_block(out, data["aarav"]).overall.tests_failed == 1
 
 
-def test_a_test_that_is_not_published_is_counted_for_staff_and_invisible_to_a_family(results):
+def test_a_test_that_is_not_published_is_counted_for_staff_and_invisible_to_a_family(
+    results,
+):
     session, data, _ = results
     waiting = scheduled_with_marks(
         session, data, total=40, day=date(2026, 12, 20), marks={"aarav": 40}
     )
-    staff = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    staff = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     assert staff.unpublished == 1
     column = next(t for t in staff.tests if t.paper_id == waiting.papers[0].id)
     assert column.published is False and column.stats is None
@@ -246,7 +280,9 @@ def test_a_test_that_is_not_published_is_counted_for_staff_and_invisible_to_a_fa
 def test_a_cancelled_test_is_not_in_the_results(results):
     session, data, (ct1, _, _) = results
     class_test.cancel_class_test(session, ct1.id, data["meera"])
-    out = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    out = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     assert len(out.tests) == 2
     aarav = student_block(out, data["aarav"])
     assert subject_line(aarav, "mathematics").percentage == D("50.00"), "only the 10/20"
@@ -275,8 +311,12 @@ def test_class_test_and_school_exam_results_are_never_mixed(results):
     save(session, sheet.papers[0].id, [entry(data["aarav"], 70)], data["meera"])
     publish(session, sheet, data["meera"])
 
-    tests = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
-    exams = overview.result_overview(session, data["meera"], "school_exam", data["room"].id)
+    tests = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
+    exams = overview.result_overview(
+        session, data["meera"], "school_exam", data["room"].id
+    )
     assert {t.exam_name for t in exams.tests} == {"Unit Test"} and len(exams.tests) == 1
     assert all(t.exam_type == "class_test" for t in tests.tests)
 
@@ -298,14 +338,24 @@ def test_a_kind_that_does_not_exist_is_refused(results):
 def test_leadership_sees_any_section_and_a_teacher_only_their_own(results):
     session, data, _ = results
     for who in (data["principal"], data["office"]):
-        out = overview.result_overview(session, who, "class_test", data["other_room"].id)
+        out = overview.result_overview(
+            session, who, "class_test", data["other_room"].id
+        )
         assert out.view == "section" and out.tests == []
-    assert len(
-        overview.result_overview(session, data["principal"], "class_test", data["room"].id).tests
-    ) == 3
+    assert (
+        len(
+            overview.result_overview(
+                session, data["principal"], "class_test", data["room"].id
+            ).tests
+        )
+        == 3
+    )
 
     # Meera teaches 9-A, not 9-B; and a teacher with no section at all sees nothing.
-    for who, room in ((data["meera"], data["other_room"]), (data["outsider"], data["room"])):
+    for who, room in (
+        (data["meera"], data["other_room"]),
+        (data["outsider"], data["room"]),
+    ):
         with pytest.raises(HTTPException) as caught:
             overview.result_overview(session, who, "class_test", room.id)
         assert caught.value.status_code == 404
@@ -334,7 +384,9 @@ def test_a_student_logging_in_sees_only_themselves(results):
 def test_a_family_cannot_ask_for_a_section_and_a_stranger_has_no_default_view(results):
     session, data, _ = results
     with pytest.raises(HTTPException) as section:
-        overview.result_overview(session, data["aarav_parent"], "class_test", data["room"].id)
+        overview.result_overview(
+            session, data["aarav_parent"], "class_test", data["room"].id
+        )
     assert section.value.status_code == 404
     with pytest.raises(HTTPException) as nothing:
         overview.result_overview(session, data["outsider"], "class_test", None)
@@ -345,13 +397,19 @@ def test_the_response_carries_the_schools_display_mode(results):
     from app.domains.admin.settings import values as setting_values
 
     session, data, _ = results
-    assert overview.result_overview(
-        session, data["meera"], "class_test", data["room"].id
-    ).display_mode == "both"
+    assert (
+        overview.result_overview(
+            session, data["meera"], "class_test", data["room"].id
+        ).display_mode
+        == "both"
+    )
     setting_values.set_value(session, "exam.display_mode", "grades")
-    assert overview.result_overview(
-        session, data["meera"], "class_test", data["room"].id
-    ).display_mode == "grades"
+    assert (
+        overview.result_overview(
+            session, data["meera"], "class_test", data["room"].id
+        ).display_mode
+        == "grades"
+    )
 
 
 # --------------------------------------------------------------- performance
@@ -377,7 +435,9 @@ def test_the_overview_uses_a_fixed_number_of_queries_however_big_the_class():
 
         event.listen(engine, "before_cursor_execute", on_execute)
         try:
-            overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+            overview.result_overview(
+                session, data["meera"], "class_test", data["room"].id
+            )
         finally:
             event.remove(engine, "before_cursor_execute", on_execute)
         return len(seen)
@@ -386,15 +446,22 @@ def test_the_overview_uses_a_fixed_number_of_queries_however_big_the_class():
     small = count()
 
     # Many more children and more tests: the number of statements must not grow.
-    extra = [_student(session, f"child {n}", f"P6-{n}", data["room"]) for n in range(20)]
+    extra = [
+        _student(session, f"child {n}", f"P6-{n}", data["room"]) for n in range(20)
+    ]
     for number in range(4):
         exam = scheduled_with_marks(
-            session, data, total=20, day=date(2026, 12, 2 + number),
+            session,
+            data,
+            total=20,
+            day=date(2026, 12, 2 + number),
             marks={"aarav": 10, "kabir": 12},
         )
         save(
-            session, exam.papers[0].id,
-            [entry(child, 7 + number) for child in extra], data["meera"],
+            session,
+            exam.papers[0].id,
+            [entry(child, 7 + number) for child in extra],
+            data["meera"],
         )
         publish(session, exam, data["meera"])
     count()  # the first read after a write looks the academic year up again

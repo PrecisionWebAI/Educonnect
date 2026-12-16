@@ -7,19 +7,19 @@ call; the single-step rules are pinned in the phase tests, this one only proves 
 Runs under pytest.
 """
 
-from tests.exam_helpers import publish
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi import HTTPException
-from decimal import Decimal
 
 from app.domains.academic.classroom.exams.plan import overview, school_exam, service
 from app.domains.academic.classroom.exams.plan.schemas import (
-    SyllabusIn,
     SchoolExamCreateIn,
     SchoolExamRowIn,
+    SyllabusIn,
 )
+from tests.exam_helpers import publish
 from tests.test_exam_class_test import heard, world
 from tests.test_exam_marks_entry import entry, make_test, save, told
 
@@ -35,17 +35,25 @@ def test_a_class_test_goes_from_schedule_to_each_familys_result():
     assert len(heard(session, "class_test.scheduled")) == 4
 
     # 2. nothing published yet: the class sees no test counted, a family sees nothing
-    class_view = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    class_view = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     assert class_view.unpublished == 1
     assert all(s.overall.tests_counted == 0 for s in class_view.students)
-    family_view = overview.result_overview(session, data["aarav_parent"], "class_test", None)
+    family_view = overview.result_overview(
+        session, data["aarav_parent"], "class_test", None
+    )
     assert family_view.tests == []
 
     # 3. marks entered (one absent, one zero), then published by the teacher
     save(
         session,
         paper.id,
-        [entry(data["aarav"], 45), entry(data["kabir"], 0), entry(data["ishaan"], absent=True)],
+        [
+            entry(data["aarav"], 45),
+            entry(data["kabir"], 0),
+            entry(data["ishaan"], absent=True),
+        ],
         data["meera"],
     )
     publish(session, paper.id, data["meera"])
@@ -57,11 +65,15 @@ def test_a_class_test_goes_from_schedule_to_each_familys_result():
     assert aarav_row.marks_obtained == D(45)
 
     # 5. the class view
-    class_view = overview.result_overview(session, data["meera"], "class_test", data["room"].id)
+    class_view = overview.result_overview(
+        session, data["meera"], "class_test", data["room"].id
+    )
     assert class_view.unpublished == 0 and len(class_view.tests) == 1
     by_id = {s.student_id: s for s in class_view.students}
     assert by_id[data["aarav"].id].overall.tests_passed == 1
-    assert by_id[data["kabir"].id].overall.tests_failed == 1, "zero is a score, and a fail"
+    assert by_id[data["kabir"].id].overall.tests_failed == 1, (
+        "zero is a score, and a fail"
+    )
     assert by_id[data["ishaan"].id].overall.tests_absent == 1
     assert by_id[data["ishaan"].id].overall.percentage is None
 
@@ -71,7 +83,9 @@ def test_a_class_test_goes_from_schedule_to_each_familys_result():
     assert mine.students[0].overall.obtained == D(45)
 
     # 7. School Exam results stay separate from Class Test results
-    other = overview.result_overview(session, data["meera"], "school_exam", data["room"].id)
+    other = overview.result_overview(
+        session, data["meera"], "school_exam", data["room"].id
+    )
     assert other.tests == []
 
 
@@ -96,9 +110,12 @@ def test_a_school_exam_stays_hidden_until_the_sheet_is_published_then_reaches_th
 
     # a draft sheet: no family hears, none sees it
     assert heard(session, "school_exam.published") == []
-    assert overview.result_overview(
-        session, data["aarav_parent"], "school_exam", None
-    ).tests == []
+    assert (
+        overview.result_overview(
+            session, data["aarav_parent"], "school_exam", None
+        ).tests
+        == []
+    )
 
     # the syllabus is free text from the subject teacher
     school_exam.set_syllabus(
@@ -109,10 +126,17 @@ def test_a_school_exam_stays_hidden_until_the_sheet_is_published_then_reaches_th
     school_exam.publish_date_sheet(session, exam.id, data["meera"])
     assert len(heard(session, "school_exam.published")) == 4
 
-    save(session, paper.id, [entry(data["aarav"], 80), entry(data["kabir"], 20)], data["meera"])
+    save(
+        session,
+        paper.id,
+        [entry(data["aarav"], 80), entry(data["kabir"], 20)],
+        data["meera"],
+    )
     publish(session, paper.id, data["meera"])
 
-    view = overview.result_overview(session, data["meera"], "school_exam", data["room"].id)
+    view = overview.result_overview(
+        session, data["meera"], "school_exam", data["room"].id
+    )
     by_id = {s.student_id: s for s in view.students}
     assert by_id[data["aarav"].id].overall.percentage == D("80.00")
     assert by_id[data["kabir"].id].overall.tests_failed == 1
@@ -124,17 +148,21 @@ def test_one_date_sheet_can_be_made_for_several_sections_at_once():
     session, data = world()
     rows = [
         SchoolExamRowIn(
-            classroom_subject_id=data["maths"].id, exam_date=date(2026, 12, 7), total_marks=D("100")
+            classroom_subject_id=data["maths"].id,
+            exam_date=date(2026, 12, 7),
+            total_marks=D("100"),
         ),
         SchoolExamRowIn(
-            classroom_subject_id=data["science"].id, exam_date=date(2026, 12, 8), total_marks=D("50")
+            classroom_subject_id=data["science"].id,
+            exam_date=date(2026, 12, 8),
+            total_marks=D("50"),
         ),
     ]
     choices = school_exam.sections_of_class(session, data["room"].id)
     assert {c.classroom_id for c in choices} == {data["room"].id, data["other_room"].id}
-    assert next(c for c in choices if c.classroom_id == data["other_room"].id).subjects == [
-        "Mathematics"
-    ]
+    assert next(
+        c for c in choices if c.classroom_id == data["other_room"].id
+    ).subjects == ["Mathematics"]
 
     exam = school_exam.create_school_exam(
         session,
@@ -150,7 +178,9 @@ def test_one_date_sheet_can_be_made_for_several_sections_at_once():
     sheets = service.list_exams(session, data["office"], classroom_id=None)
     by_room = {e.classroom_id: e for e in sheets}
     assert len(by_room[data["room"].id].papers) == 2
-    assert len(by_room[data["other_room"].id].papers) == 1, "9-B has no Science: left off"
+    assert len(by_room[data["other_room"].id].papers) == 1, (
+        "9-B has no Science: left off"
+    )
 
 
 def test_a_section_with_none_of_the_subjects_stops_the_whole_batch():
@@ -160,7 +190,9 @@ def test_a_section_with_none_of_the_subjects_stops_the_whole_batch():
     session, data = world()
     rows = [
         SchoolExamRowIn(
-            classroom_subject_id=data["science"].id, exam_date=date(2026, 12, 8), total_marks=D("50")
+            classroom_subject_id=data["science"].id,
+            exam_date=date(2026, 12, 8),
+            total_marks=D("50"),
         )
     ]
     with pytest.raises(HTTPException) as caught:
@@ -241,12 +273,18 @@ def test_a_date_sheet_is_archived_and_restored_never_deleted_and_families_stop_s
     out = school_exam.archive_school_exam(session, exam.id, data["meera"])
     assert out.archived_at is not None
     mine = [e.id for e in service.list_exams(session, data["meera"])]
-    assert exam.id in mine, "staff still list it (the screen hides it behind Show archived)"
+    assert exam.id in mine, (
+        "staff still list it (the screen hides it behind Show archived)"
+    )
     assert service.list_exams(session, data["aarav_parent"]) == []
 
-    back = school_exam.archive_school_exam(session, exam.id, data["meera"], archive=False)
+    back = school_exam.archive_school_exam(
+        session, exam.id, data["meera"], archive=False
+    )
     assert back.archived_at is None
-    assert [e.id for e in service.list_exams(session, data["aarav_parent"])] == [exam.id]
+    assert [e.id for e in service.list_exams(session, data["aarav_parent"])] == [
+        exam.id
+    ]
 
 
 def test_the_syllabus_can_be_given_to_another_teacher_who_may_then_write_it():
@@ -290,9 +328,7 @@ def test_the_grade_mode_is_set_when_scheduling_a_class_test_and_a_date_sheet():
     session, data = world()
     plain = make_test(session, data)
     assert plain.papers[0].grade_mode == "na", "NA unless chosen"
-    manual = make_test(
-        session, data, exam_date=date(2026, 12, 9), grade_mode="manual"
-    )
+    manual = make_test(session, data, exam_date=date(2026, 12, 9), grade_mode="manual")
     assert manual.papers[0].grade_mode == "manual"
     out = class_test.update_class_test(
         session, manual.id, ClassTestUpdateIn(grade_mode="auto"), data["meera"]
@@ -339,6 +375,8 @@ def test_a_class_test_is_cancelled_first_and_only_then_archived():
     class_test.cancel_class_test(session, exam.id, data["meera"])
     out = class_test.archive_class_test(session, exam.id, data["meera"])
     assert out.archived_at is not None
-    assert service.list_exams(session, data["aarav_parent"]) == [], "families stop seeing it"
+    assert service.list_exams(session, data["aarav_parent"]) == [], (
+        "families stop seeing it"
+    )
     back = class_test.archive_class_test(session, exam.id, data["meera"], archive=False)
     assert back.archived_at is None

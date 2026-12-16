@@ -23,7 +23,7 @@ Nothing here declares a table, so there is nothing to drift: a column added to t
 student is a column the admission form sees.
 """
 
-from app.domains.academic.classroom.students.models import (  # noqa: F401  (re-exported on purpose)
+from app.domains.academic.classroom.students.models import (
     Student,
     StudentBase,
 )

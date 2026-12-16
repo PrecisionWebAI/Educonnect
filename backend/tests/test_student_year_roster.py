@@ -110,7 +110,7 @@ def test_promoted_and_retained_children_sit_where_the_new_year_puts_them():
 def test_a_new_admission_with_no_class_stays_visible_in_every_year():
     with memory_session() as session:
         seed(session)
-        a, b = _years(session)
+        _a, b = _years(session)
         waiting = _student(session, "new child", "P1-9")  # never placed anywhere
 
         assert "new child" in _roster(session)
@@ -205,7 +205,7 @@ def test_looking_at_another_year_reads_that_years_enrollments_without_moving_any
 
     with memory_session() as session:
         data = seed(session)
-        a, b = _years(session)  # a runs today; b is next year
+        _a, b = _years(session)  # a runs today; b is next year
         aarav = session.get(Student, data["aarav"].id)
         # aarav is promoted to 6-B in the next year only.
         place_student(session, aarav, data["second"].id, year=b, update_current=False)
@@ -235,7 +235,7 @@ def test_class_counts_and_rolls_follow_the_year_on_screen():
 
     with memory_session() as session:
         data = seed(session)
-        a, b = _years(session)
+        _a, b = _years(session)
         aarav = session.get(Student, data["aarav"].id)
         place_student(session, aarav, data["second"].id, year=b, update_current=False)
         first, second = data["first"].id, data["second"].id

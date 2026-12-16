@@ -32,7 +32,7 @@ def _switch(session, year):
 def test_the_month_labels_are_the_selected_years_twelve_months():
     with memory_session() as session:
         seed(session)
-        a, b = _years(session)
+        _a, b = _years(session)
         assert year_scope.month_labels(session)[0] == "Apr 2026"
         assert year_scope.month_labels(session)[-1] == "Mar 2027"
         assert len(year_scope.month_labels(session)) == 12

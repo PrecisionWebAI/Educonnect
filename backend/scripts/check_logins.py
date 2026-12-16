@@ -22,14 +22,14 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from sqlmodel import Session, select  # noqa: E402
+from sqlmodel import Session, select
 
-from app.core import schema  # noqa: E402
-from app.core.config import settings  # noqa: E402
-from app.core.db import engine  # noqa: E402
-from app.core.security import get_password_hash, verify_password  # noqa: E402
-from app.domains.auth.roles import role_codenames  # noqa: E402
-from app.domains.admin.users.models import User  # noqa: E402
+from app.core import schema
+from app.core.config import settings
+from app.core.db import engine
+from app.core.security import get_password_hash, verify_password
+from app.domains.admin.users.models import User
+from app.domains.auth.roles import role_codenames
 
 
 def _seed_module():
@@ -65,9 +65,7 @@ def _expected() -> list[tuple[str, str, str]]:
         )
         for entry in PLATFORM_ADMINS
     ]
-    schools = [
-        (entry["login"], entry["password"], ADMIN_ROLE) for entry in SCHOOLS
-    ]
+    schools = [(entry["login"], entry["password"], ADMIN_ROLE) for entry in SCHOOLS]
     return platform + schools
 
 

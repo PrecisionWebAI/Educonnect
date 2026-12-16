@@ -409,7 +409,9 @@ def test_pending_counts_a_lesson_plan_a_chapter_list_and_a_proposed_completion()
         )
         course.chapter_plan_status = "Submitted"  # the chapter list awaits approval
         session.add(course)
-        data["chapters"][1].proposed_status = CHAPTER_COMPLETED  # a completion to approve
+        data["chapters"][
+            1
+        ].proposed_status = CHAPTER_COMPLETED  # a completion to approve
         session.add(data["chapters"][1])
         session.commit()
 
@@ -476,7 +478,9 @@ def test_periods_per_week_count_every_timetable_slot_naming_the_teacher():
         # The Load column: periods out of the school's whole week. The default day has 6
         # lessons and only Sunday is off, so a full week is 6 x 6 = 36 periods.
         assert teacher_course._week_capacity(session) == 36
-        assert by_id[data["owner_employee"].id].load_percent == round(3 * 100 / 36)  # 8%
+        assert by_id[data["owner_employee"].id].load_percent == round(
+            3 * 100 / 36
+        )  # 8%
         assert by_id[data["owner_employee"].id].load_band == "Light"
         # No periods at all is 0%, not a blank or an error.
         assert by_id[data["other_employee"].id].load_percent == 0
@@ -565,14 +569,14 @@ def test_the_yearly_count_splits_a_mid_session_teacher_change_by_date():
     with memory_session() as session:
         data = _seed(session)
         first, second = data["owner_employee"].id, data["other_employee"].id
-        common = dict(
-            period_id=uuid4(),
-            classroom_id=data["first"].id,
-            classroom_subject_id=data["maths_course"].classroom_subject_id,
-            day_of_week="monday",
-            start_time=time(9, 0),
-            end_time=time(9, 45),
-        )
+        common = {
+            "period_id": uuid4(),
+            "classroom_id": data["first"].id,
+            "classroom_subject_id": data["maths_course"].classroom_subject_id,
+            "day_of_week": "monday",
+            "start_time": time(9, 0),
+            "end_time": time(9, 45),
+        }
         # `first` takes Monday 9:00 through June, `second` from 1 July on.
         session.add(
             TimetablePeriodHistory(
@@ -642,7 +646,8 @@ def test_a_cover_moves_the_class_from_the_absent_teacher_to_the_substitute():
         open_days = school_calendar.open_days(session, start, end)
         mondays = [day for day in open_days if day.weekday() == 0]
         sunday = next(
-            day for day in (start + timedelta(days=n) for n in range(30))
+            day
+            for day in (start + timedelta(days=n) for n in range(30))
             if day.weekday() == 6
         )
         assert sunday not in open_days, "Sunday is the school's default weekly off"
@@ -696,8 +701,9 @@ def test_classes_group_their_sections_and_sort_by_level():
         _class_coverage,
     )
 
-    low, high = ClassName(classname="Class 2", level=2), ClassName(
-        classname="Class 10", level=10
+    low, high = (
+        ClassName(classname="Class 2", level=2),
+        ClassName(classname="Class 10", level=10),
     )
     rooms = {
         (a := uuid4()): (high.level, high.classname, "B"),

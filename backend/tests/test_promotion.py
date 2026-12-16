@@ -162,9 +162,7 @@ def test_promotion_creates_a_linked_enrollment_and_closes_the_old_one(world):
 
     assert applied.status == "applied"
     assert applied.decisions[0].to_enrollment_id is not None
-    next_row = world.session.get(
-        Enrollment, applied.decisions[0].to_enrollment_id
-    )
+    next_row = world.session.get(Enrollment, applied.decisions[0].to_enrollment_id)
     assert next_row.academic_year_id == world.to_year.id
     assert next_row.classroom_id == world.room_two.id
     assert next_row.previous_enrollment_id == world.source.id

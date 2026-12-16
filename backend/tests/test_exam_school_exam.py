@@ -17,10 +17,9 @@ What these scenarios pin (see `plan/school_exam.py`):
 Runs under pytest.
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
-
-import uuid
 
 import pytest
 from fastapi import HTTPException
@@ -79,13 +78,13 @@ def rows(data, **over):
 
 
 def create_in(data, **over):
-    base = dict(
-        classroom_id=data["room"].id,
-        exam_type="unit_test",
-        rows=rows(data),
+    base = {
+        "classroom_id": data["room"].id,
+        "exam_type": "unit_test",
+        "rows": rows(data),
         # these scenarios set several sheets on the same days; the warning has its own test
-        confirm_duplicate=True,
-    )
+        "confirm_duplicate": True,
+    }
     base.update(over)
     return SchoolExamCreateIn(**base)
 
@@ -179,7 +178,10 @@ def test_every_row_must_be_a_subject_of_this_section_once():
     )
     with pytest.raises(HTTPException) as caught:
         make(session, data, rows=[stray])
-    assert caught.value.status_code == 422 and "not a subject of this section" in caught.value.detail
+    assert (
+        caught.value.status_code == 422
+        and "not a subject of this section" in caught.value.detail
+    )
 
     twice = rows(data)[:1] * 2
     with pytest.raises(HTTPException) as caught:
@@ -217,7 +219,9 @@ def test_a_draft_does_not_exist_for_families_until_it_is_published():
         service.read_exam(session, out.id, parent)
     assert caught.value.status_code == 404
     maths = paper_of(out, data["maths"])
-    school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="Algebra"), data["meera"])
+    school_exam.set_syllabus(
+        session, maths.id, SyllabusIn(syllabus_text="Algebra"), data["meera"]
+    )
     with pytest.raises(HTTPException) as hidden:
         school_exam.get_syllabus(session, maths.id, parent)
     assert hidden.value.status_code == 404
@@ -227,7 +231,9 @@ def test_a_draft_does_not_exist_for_families_until_it_is_published():
     assert [e.id for e in seen] == [out.id]
     assert {p.classroom_id for p in seen[0].papers} == {data["room"].id}
     assert all(p.can_edit is False and p.can_syllabus is False for p in seen[0].papers)
-    assert school_exam.get_syllabus(session, maths.id, parent).syllabus_text == "Algebra"
+    assert (
+        school_exam.get_syllabus(session, maths.id, parent).syllabus_text == "Algebra"
+    )
 
 
 def test_a_teacher_of_the_subject_sees_the_draft_and_other_families_never_do():
@@ -257,7 +263,9 @@ def test_publishing_is_the_class_teachers_and_tells_the_families_once():
     told = heard(session, school_exam.EVENT_PUBLISHED)
     assert {row.user_id for row in told} >= {data["aarav_parent"].id}
     body = told[0].body
-    assert body.index("Mathematics 12 Jan") < body.index("Science 14 Jan"), "in date order"
+    assert body.index("Mathematics 12 Jan") < body.index("Science 14 Jan"), (
+        "in date order"
+    )
     assert "Reach 15 minutes early" in body
 
     count = len(told)
@@ -322,7 +330,9 @@ def test_a_changed_note_alone_is_told_after_publishing_and_nothing_changed_is_no
         SchoolExamUpdateIn(family_note="Reach 15 minutes early", rows=rows(data)),
         data["meera"],
     )
-    assert len(heard(session, school_exam.EVENT_CHANGED)) == before, "no change, no message"
+    assert len(heard(session, school_exam.EVENT_CHANGED)) == before, (
+        "no change, no message"
+    )
 
     school_exam.update_school_exam(
         session, out.id, SchoolExamUpdateIn(family_note="Bring a pen"), data["meera"]
@@ -336,14 +346,20 @@ def test_a_subject_can_be_added_or_taken_off_unless_it_has_marks():
     out = make(session, data)
     science = paper_of(out, data["science"])
     session.add(
-        Mark(student_id=data["aarav"].id, exam_paper_id=science.id, marks_obtained=Decimal("40"))
+        Mark(
+            student_id=data["aarav"].id,
+            exam_paper_id=science.id,
+            marks_obtained=Decimal("40"),
+        )
     )
     session.commit()
 
     only_maths = SchoolExamUpdateIn(rows=rows(data)[:1])
     with pytest.raises(HTTPException) as caught:
         school_exam.update_school_exam(session, out.id, only_maths, data["meera"])
-    assert caught.value.status_code == 409 and "already has marks" in caught.value.detail
+    assert (
+        caught.value.status_code == 409 and "already has marks" in caught.value.detail
+    )
 
     lowered = [
         rows(data)[0],
@@ -358,7 +374,9 @@ def test_a_subject_can_be_added_or_taken_off_unless_it_has_marks():
             session, out.id, SchoolExamUpdateIn(rows=lowered), data["meera"]
         )
     assert below.value.status_code == 422
-    assert paper_of(service.read_exam(session, out.id, data["office"]), data["science"]).max_marks == Decimal("50")
+    assert paper_of(
+        service.read_exam(session, out.id, data["office"]), data["science"]
+    ).max_marks == Decimal("50")
 
 
 def test_the_type_can_change_but_not_into_a_twin():
@@ -387,20 +405,36 @@ def test_the_subject_teacher_writes_only_their_own_subjects_syllabus():
     maths = paper_of(out, data["maths"])
 
     read = school_exam.set_syllabus(
-        session, science.id, SyllabusIn(syllabus_text="  Light and sound\nElectricity  "), bose_user
+        session,
+        science.id,
+        SyllabusIn(syllabus_text="  Light and sound\nElectricity  "),
+        bose_user,
     )
-    assert read.syllabus_text == "Light and sound\nElectricity" and read.can_edit is True
+    assert (
+        read.syllabus_text == "Light and sound\nElectricity" and read.can_edit is True
+    )
 
     with pytest.raises(HTTPException) as caught:
-        school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="x"), bose_user)
+        school_exam.set_syllabus(
+            session, maths.id, SyllabusIn(syllabus_text="x"), bose_user
+        )
     assert caught.value.status_code == 403
     with pytest.raises(HTTPException) as stranger:
-        school_exam.set_syllabus(session, science.id, SyllabusIn(syllabus_text="x"), data["outsider"])
+        school_exam.set_syllabus(
+            session, science.id, SyllabusIn(syllabus_text="x"), data["outsider"]
+        )
     assert stranger.value.status_code == 403
 
     # The class teacher and leadership may write any subject's.
-    school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="Fractions"), data["meera"])
-    school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="Fractions, decimals"), data["principal"])
+    school_exam.set_syllabus(
+        session, maths.id, SyllabusIn(syllabus_text="Fractions"), data["meera"]
+    )
+    school_exam.set_syllabus(
+        session,
+        maths.id,
+        SyllabusIn(syllabus_text="Fractions, decimals"),
+        data["principal"],
+    )
 
 
 def test_the_row_knows_whether_a_syllabus_is_written_and_who_may_write_it():
@@ -410,7 +444,9 @@ def test_the_row_knows_whether_a_syllabus_is_written_and_who_may_write_it():
     science = paper_of(out, data["science"])
     assert paper_of(out, data["science"]).has_syllabus is False
 
-    school_exam.set_syllabus(session, science.id, SyllabusIn(syllabus_text="Light"), bose_user)
+    school_exam.set_syllabus(
+        session, science.id, SyllabusIn(syllabus_text="Light"), bose_user
+    )
     seen = service.read_exam(session, out.id, bose_user)
     assert paper_of(seen, data["science"]).has_syllabus is True
     assert paper_of(seen, data["science"]).can_syllabus is True
@@ -420,7 +456,9 @@ def test_the_row_knows_whether_a_syllabus_is_written_and_who_may_write_it():
     assert all(p.can_syllabus for p in by_class_teacher.papers)
     assert seen.can_manage is False and by_class_teacher.can_manage is True
 
-    school_exam.set_syllabus(session, science.id, SyllabusIn(syllabus_text="   "), bose_user)
+    school_exam.set_syllabus(
+        session, science.id, SyllabusIn(syllabus_text="   "), bose_user
+    )
     cleared = service.read_exam(session, out.id, data["office"])
     assert paper_of(cleared, data["science"]).has_syllabus is False, "blank clears it"
 
@@ -429,15 +467,27 @@ def test_a_syllabus_change_is_silent_until_published_then_told():
     session, data = world()
     out = make(session, data)
     maths = paper_of(out, data["maths"])
-    school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="Fractions"), data["meera"])
+    school_exam.set_syllabus(
+        session, maths.id, SyllabusIn(syllabus_text="Fractions"), data["meera"]
+    )
     assert heard(session, school_exam.EVENT_SYLLABUS) == []
 
     school_exam.publish_date_sheet(session, out.id, data["meera"])
-    school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="Fractions, decimals"), data["meera"])
+    school_exam.set_syllabus(
+        session,
+        maths.id,
+        SyllabusIn(syllabus_text="Fractions, decimals"),
+        data["meera"],
+    )
     told = heard(session, school_exam.EVENT_SYLLABUS)
     assert told and "Mathematics" in told[0].title
     n = len(told)
-    school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text="Fractions, decimals"), data["meera"])
+    school_exam.set_syllabus(
+        session,
+        maths.id,
+        SyllabusIn(syllabus_text="Fractions, decimals"),
+        data["meera"],
+    )
     assert len(heard(session, school_exam.EVENT_SYLLABUS)) == n, "same text, no message"
 
 
@@ -529,7 +579,10 @@ def test_the_same_subject_on_the_same_date_asks_before_it_is_set_again():
 
 def test_a_date_sheet_can_name_who_takes_each_subject_and_a_class_teacher_may_mark_it():
     from app.domains.academic.classroom.exams.plan import service
-    from app.domains.academic.classroom.exams.plan.schemas import MarkEntryIn, MarksSaveIn
+    from app.domains.academic.classroom.exams.plan.schemas import (
+        MarkEntryIn,
+        MarksSaveIn,
+    )
 
     session, data = world()
     mine = rows(data)
@@ -549,6 +602,10 @@ def test_a_date_sheet_can_name_who_takes_each_subject_and_a_class_teacher_may_ma
     service.save_marks(
         session,
         paper_of(out, data["science"]).id,
-        MarksSaveIn(entries=[MarkEntryIn(student_id=data["aarav"].id, marks_obtained=Decimal("40"))]),
+        MarksSaveIn(
+            entries=[
+                MarkEntryIn(student_id=data["aarav"].id, marks_obtained=Decimal("40"))
+            ]
+        ),
         data["meera"],
     )

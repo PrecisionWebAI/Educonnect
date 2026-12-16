@@ -22,7 +22,6 @@ from . import repository
 from .models import StaffDuty
 from .schemas import StaffWeekRead, WeekDayRead, WeekSlotRead
 
-
 # --- one person's week -----------------------------------------------------
 
 #: The column a duty with no day and no date sits in. It is not a weekday, and

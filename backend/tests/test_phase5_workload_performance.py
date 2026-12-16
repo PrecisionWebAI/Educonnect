@@ -181,8 +181,6 @@ def test_a_substitute_period_counts_only_when_it_is_approved():
         assert counts[stand_in.id] == 1
 
 
-
-
 # --- performance components -------------------------------------------------
 
 

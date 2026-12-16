@@ -163,9 +163,7 @@ def _class_coverage(
     ]
 
 
-def _periods_per_week(
-    session: Session, teacher_ids: list[UUID]
-) -> dict[UUID, int]:
+def _periods_per_week(session: Session, teacher_ids: list[UUID]) -> dict[UUID, int]:
     """{employee id: timetable slots a week}, from the current year's timetable.
 
     One slot is one row of `timetableperiod` naming the teacher, so a teacher who takes
@@ -503,9 +501,13 @@ def teacher_list(
                     if course_cache.get(cid) is not None
                 ),
                 periods_per_week=periods.get(employee.id, 0),
-                classes_yearly=loads[employee.id].classes if employee.id in loads else 0,
+                classes_yearly=loads[employee.id].classes
+                if employee.id in loads
+                else 0,
                 free_yearly=loads[employee.id].free if employee.id in loads else 0,
-                capacity_yearly=loads[employee.id].capacity if employee.id in loads else 0,
+                capacity_yearly=loads[employee.id].capacity
+                if employee.id in loads
+                else 0,
                 chapters_completed=chapters_done.get(employee.id, 0),
                 months_counted=chapter_months,
                 chapters_per_month=(

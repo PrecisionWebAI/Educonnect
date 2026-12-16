@@ -102,8 +102,8 @@ def release_login(session, user_id, *, withdraw: list[str]) -> bool:
     Returns `True` when the login itself was removed.
     """
     from app.core.logins import delete_login
-    from app.domains.auth.roles import role_codenames, revoke_roles
     from app.domains.admin.users.models import User
+    from app.domains.auth.roles import revoke_roles, role_codenames
 
     user = session.get(User, user_id) if user_id else None
     if user is None:

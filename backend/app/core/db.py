@@ -25,8 +25,8 @@ engine = create_engine(
     # The default pool (5 + 10 overflow) made a busy school's screens queue for a
     # connection while the earlier requests waited on the database; a larger warm pool and
     # a recycle below the pooler's idle timeout keep connections ready.
-    pool_size=10,
-    max_overflow=10,
+    pool_size=5,
+    max_overflow=5,
     pool_recycle=1800,
     connect_args=_CONNECT_ARGS,
 )

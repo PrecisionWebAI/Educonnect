@@ -95,7 +95,9 @@ def _employee(session: Session) -> Employee:
     return profile
 
 
-def _student(session: Session, name: str, number: str, user: User | None = None) -> Student:
+def _student(
+    session: Session, name: str, number: str, user: User | None = None
+) -> Student:
     """A student row with an admission number - the guardian is a row of its own."""
     student = Student(
         student_first_name=name,
@@ -171,7 +173,7 @@ def scenario_teacher_only():
     # The screen says what happened: the Hired tab's read carries the lifecycle.
     from app.domains.people.staff.service import list_profiles
 
-    listed = [row for row in list_profiles(session) if row.id == profile.id][0]
+    listed = next(row for row in list_profiles(session) if row.id == profile.id)
     assert listed.isActive is False
     assert listed.loginActive is False
     assert listed.deactivatedRoles == ["teacher"]
@@ -182,7 +184,9 @@ def scenario_teacher_only():
     assert back.rolesRestored == ["teacher"]
     assert _roles(session, user_id) == {"teacher"}
     assert session.get(User, user_id).is_active is True
-    assert role_codenames(session, user_id)[0] == "teacher", "it is the primary role again"
+    assert role_codenames(session, user_id)[0] == "teacher", (
+        "it is the primary role again"
+    )
     session.refresh(profile)
     assert profile.deactivated_at is None
     assert profile.left_on is None
@@ -203,7 +207,10 @@ def scenario_parent_teacher_keeps_the_login():
         session,
         child.id,
         GuardianWrite(
-            name="Rekha Nair", phone="9000000801", email="rekha.nair@test", relation="mother"
+            name="Rekha Nair",
+            phone="9000000801",
+            email="rekha.nair@test",
+            relation="mother",
         ),
     )
     # The same person is hired - the hire links the login they already sign in with.
@@ -231,7 +238,9 @@ def scenario_parent_teacher_keeps_the_login():
     # ...and the login is untouched: it still opens the parent side.
     user = session.get(User, user_id)
     assert user.is_active is True
-    assert role_codenames(session, user_id)[0] == "guardian", "the parent hat is now primary"
+    assert role_codenames(session, user_id)[0] == "guardian", (
+        "the parent hat is now primary"
+    )
 
     back = staff_lifecycle.reactivate_profile(session, profile.id)
     assert back.rolesRestored == ["teacher"]
@@ -325,7 +334,10 @@ def scenario_delete_staff_takes_only_their_own_rows():
         session,
         child.id,
         GuardianWrite(
-            name="Vikram Rao", phone="9000000901", email="vikram.rao@test", relation="father"
+            name="Vikram Rao",
+            phone="9000000901",
+            email="vikram.rao@test",
+            relation="father",
         ),
     )
     staff_service.create_profile(
@@ -396,10 +408,16 @@ def scenario_delete_student_keeps_the_login_that_opens_something_else():
 
 
 SCENARIOS = (
-    ("a teacher with nothing else is deactivated and reactivated", scenario_teacher_only),
+    (
+        "a teacher with nothing else is deactivated and reactivated",
+        scenario_teacher_only,
+    ),
     ("a teacher-parent keeps their login", scenario_parent_teacher_keeps_the_login),
     ("the same button twice is refused", scenario_refuses_repeating_the_action),
-    ("a student leaves the roll without losing their login", scenario_student_left_the_roll),
+    (
+        "a student leaves the roll without losing their login",
+        scenario_student_left_the_roll,
+    ),
     (
         "deleting staff takes only their own rows",
         scenario_delete_staff_takes_only_their_own_rows,
@@ -417,7 +435,7 @@ def run_all() -> int:
     for label, scenario in SCENARIOS:
         try:
             scenario()
-        except Exception as error:  # noqa: BLE001 - the runner reports, it does not raise
+        except Exception as error:
             failures += 1
             print(f"FAIL  {label}: {type(error).__name__}: {error}")
         else:
@@ -455,5 +473,3 @@ def test_delete_staff_takes_only_their_own_rows():
 
 def test_delete_student_keeps_the_login_that_opens_something_else():
     scenario_delete_student_keeps_the_login_that_opens_something_else()
-
-

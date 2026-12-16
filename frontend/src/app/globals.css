@@ -551,7 +551,11 @@
 }
 .app-academic-year-trigger:hover {
     border-color: color-mix(in srgb, var(--module-accent, #78648b) 45%, var(--shell-border));
-    background: color-mix(in srgb, var(--module-tint, rgba(120, 100, 139, 0.14)) 45%, var(--shell-panel));
+    background: color-mix(
+        in srgb,
+        var(--module-tint, rgba(120, 100, 139, 0.14)) 45%,
+        var(--shell-panel)
+    );
 }
 .app-academic-year-trigger.is-missing {
     color: var(--warning, #b45309);
@@ -587,7 +591,11 @@
 }
 .app-academic-year-option:hover,
 .app-academic-year-option[aria-current="true"] {
-    background: color-mix(in srgb, var(--module-tint, rgba(120, 100, 139, 0.14)) 70%, var(--popover, #ffffff));
+    background: color-mix(
+        in srgb,
+        var(--module-tint, rgba(120, 100, 139, 0.14)) 70%,
+        var(--popover, #ffffff)
+    );
 }
 .app-academic-year-dates {
     color: var(--muted-foreground);

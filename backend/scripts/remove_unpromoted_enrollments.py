@@ -20,9 +20,9 @@ from datetime import date
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-import sqlalchemy as sa  # noqa: E402
+import sqlalchemy as sa
 
-from app.core.db import engine  # noqa: E402
+from app.core.db import engine
 
 
 def main() -> int:

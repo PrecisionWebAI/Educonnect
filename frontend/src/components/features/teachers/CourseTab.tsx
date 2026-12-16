@@ -80,9 +80,7 @@ export default function CourseTab() {
     // High to low first: "who carries the most" is the usual question.
     const [sortDir, setSortDir] = useState<SortDirection>("desc");
 
-    const teachers = useApiQuery(["course", "teachers"], () =>
-        getCourseTeachers({ limit: 200 }),
-    );
+    const teachers = useApiQuery(["course", "teachers"], () => getCourseTeachers({ limit: 200 }));
     // The school's day and weekly offs: what a full week is, for the Load/wk column.
     const bell = useApiQuery(["timetable", "bell"], getBellSchedule, { retry: false });
     const weekOff = useApiQuery(["timetable", "week-off"], getWeekOff, { retry: false });
@@ -136,12 +134,7 @@ export default function CourseTab() {
     }
 
     if (selected) {
-        return (
-            <TeacherCourseDetail
-                employeeId={selected}
-                onBack={() => setSelected(null)}
-            />
-        );
+        return <TeacherCourseDetail employeeId={selected} onBack={() => setSelected(null)} />;
     }
 
     const columns: Column<CourseTeacherRow>[] = [
@@ -272,16 +265,12 @@ export default function CourseTab() {
                 const percent = fromServer
                     ? (row.loadPercent ?? 0)
                     : loadShare(periods, weekCapacityNow);
-                const band = fromServer
-                    ? row.loadBand
-                    : loadBandOf(percent, weekCapacityNow);
+                const band = fromServer ? row.loadBand : loadBandOf(percent, weekCapacityNow);
                 // 0 periods out of anything, or nothing set up yet: a plain 0%.
                 if (percent === 0) return <Badge tone="muted">0%</Badge>;
                 return (
                     <span title={`${periods} periods a week`}>
-                        <Badge tone={LOAD_TONE[band] ?? "muted"}>
-                            {percent}%
-                        </Badge>
+                        <Badge tone={LOAD_TONE[band] ?? "muted"}>{percent}%</Badge>
                     </span>
                 );
             },
@@ -329,7 +318,12 @@ export default function CourseTab() {
                 );
                 return (
                     <div
-                        style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: 120 }}
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.5rem",
+                            minWidth: 120,
+                        }}
                         title={`${row.classesYearly ?? 0} own classes + ${row.substitutionsYearly ?? 0} substitutions, out of ${row.capacityYearly ?? 0} lesson slots this session`}
                     >
                         <div
@@ -420,7 +414,11 @@ export default function CourseTab() {
                     size="sm"
                     disabled={!sortKey}
                     onClick={() => setSortDir((dir) => (dir === "asc" ? "desc" : "asc"))}
-                    title={sortDir === "asc" ? "Low to high (click for high to low)" : "High to low (click for low to high)"}
+                    title={
+                        sortDir === "asc"
+                            ? "Low to high (click for high to low)"
+                            : "High to low (click for low to high)"
+                    }
                     aria-label={sortDir === "asc" ? "Sorted low to high" : "Sorted high to low"}
                 >
                     {sortDir === "asc" ? "↑" : "↓"}
@@ -445,10 +443,7 @@ export default function CourseTab() {
                 <Spinner />
             ) : teachers.error ? (
                 <p className="text-sm text-red-500">
-                    {errorMessage(
-                        teachers.error,
-                        "The teachers' course list could not be loaded.",
-                    )}
+                    {errorMessage(teachers.error, "The teachers' course list could not be loaded.")}
                 </p>
             ) : (
                 <Table

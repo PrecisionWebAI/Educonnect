@@ -1,9 +1,10 @@
 """Test helper: a paper can only be published once every child has a score or an absence."""
 
+from sqlmodel import select
+
 from app.domains.academic.classroom.exams.models import ExamPaper, Mark
 from app.domains.academic.classroom.exams.plan import service
 from app.domains.academic.classroom.exams.plan.schemas import MarkEntryIn, MarksSaveIn
-from sqlmodel import select
 
 
 def publish(session, paper_id, user):

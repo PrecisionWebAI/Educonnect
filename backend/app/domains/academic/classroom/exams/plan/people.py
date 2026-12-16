@@ -45,7 +45,7 @@ def employee_names(session: Session, employee_ids: set[UUID]) -> dict[UUID, str]
         .join(User, User.id == Employee.user_id)
         .where(Employee.id.in_(employee_ids))
     ).all()
-    return {employee_id: name for employee_id, name in rows}
+    return dict(rows)
 
 
 def class_teacher_room_ids(session: Session, user) -> set[UUID]:

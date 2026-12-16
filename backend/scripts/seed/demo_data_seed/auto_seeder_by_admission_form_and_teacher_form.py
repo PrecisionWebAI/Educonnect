@@ -31,42 +31,46 @@ sys.path.insert(
     0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 )
 
-from app.core.config import settings  # noqa: E402
-from app.core.db import engine  # noqa: E402
-from app.core.security import get_password_hash, pwd_context  # noqa: E402
-from app.core.tenancy import SKIP_SCHOOL, bound_to  # noqa: E402
-from app.domains.admin.settings import year_scope  # noqa: E402
-from app.domains.admin.settings.academic_year_context import (  # noqa: E402
-    ensure_current_academic_year,
-)
-from app.domains.academic.classroom.academics.models import (  # noqa: E402
+from app.core.config import settings
+from app.core.db import engine
+from app.core.security import get_password_hash, pwd_context
+from app.core.tenancy import SKIP_SCHOOL, bound_to
+from app.domains.academic.classroom.academics.models import (
     ClassName,
     Classroom,
     Section,
     SubjectTeacher,
 )
-from app.domains.academic.classroom.academics.repository import delete_room_if_unused  # noqa: F401,E402
-from app.domains.operations.admission import service as admissions  # noqa: E402
-from app.domains.operations.admission.models import (  # noqa: E402
-    AdmissionApplication,
+from app.domains.academic.classroom.academics.repository import (
+    delete_room_if_unused,  # noqa: F401
 )
-from app.domains.operations.admission.schemas import (  # noqa: E402
-    AdmissionApplicationCreate,
+from app.domains.academic.classroom.attendance.models import (
+    AttendanceRecord,
 )
-from app.domains.academic.classroom.attendance.models import AttendanceRecord  # noqa: E402
-from app.domains.auth.models import UserRole  # noqa: E402
-from app.domains.services.leave.models import LeaveRequest  # noqa: E402
-from app.domains.operations.salary.models import EmployeeSalary  # noqa: E402
-from app.domains.admin.platform.models import School  # noqa: E402
-from app.domains.people.staff import service as staff  # noqa: E402
-from app.domains.people.staff.models import Employee  # noqa: E402
-from app.domains.people.staff.schemas import StaffProfileCreate  # noqa: E402
-from app.domains.academic.classroom.students.models import (  # noqa: E402
+from app.domains.academic.classroom.students.models import (
     Guardian,
     Student,
     StudentGuardianRelationship,
 )
-from app.domains.admin.users.models import User  # noqa: E402
+from app.domains.admin.platform.models import School
+from app.domains.admin.settings import year_scope
+from app.domains.admin.settings.academic_year_context import (
+    ensure_current_academic_year,
+)
+from app.domains.admin.users.models import User
+from app.domains.auth.models import UserRole
+from app.domains.operations.admission import service as admissions
+from app.domains.operations.admission.models import (
+    AdmissionApplication,
+)
+from app.domains.operations.admission.schemas import (
+    AdmissionApplicationCreate,
+)
+from app.domains.operations.salary.models import EmployeeSalary
+from app.domains.people.staff import service as staff
+from app.domains.people.staff.models import Employee
+from app.domains.people.staff.schemas import StaffProfileCreate
+from app.domains.services.leave.models import LeaveRequest
 
 # The engine echoes every statement only when `SQL_ECHO=1`; a seeder writing tens
 # of thousands of rows never wants that in its output.
@@ -121,54 +125,178 @@ STAFF_DOMAIN = "staff.demo"
 
 #: The option lists the forms offer (lower-cased, as a router would store them).
 RELIGIONS = (
-    "hindu", "muslim", "christian", "sikh", "buddhist", "jain", "parsi",
-    "jewish", "other",
+    "hindu",
+    "muslim",
+    "christian",
+    "sikh",
+    "buddhist",
+    "jain",
+    "parsi",
+    "jewish",
+    "other",
 )
 TONGUES = (
-    "hindi", "english", "bengali", "marathi", "telugu", "tamil", "gujarati",
-    "urdu", "kannada", "odia", "malayalam", "punjabi", "assamese", "maithili",
-    "sanskrit", "other",
+    "hindi",
+    "english",
+    "bengali",
+    "marathi",
+    "telugu",
+    "tamil",
+    "gujarati",
+    "urdu",
+    "kannada",
+    "odia",
+    "malayalam",
+    "punjabi",
+    "assamese",
+    "maithili",
+    "sanskrit",
+    "other",
 )
 BLOOD_GROUPS = ("a+", "a-", "b+", "b-", "ab+", "ab-", "o+", "o-")
 CATEGORIES = ("general", "obc", "sc", "st", "ews", "other")
 BOARDS = ("cbse", "icse", "state board", "ib", "igcse", "other")
 OCCUPATIONS = (
-    "business", "government service", "private service", "self employed",
-    "professional", "farmer", "homemaker", "retired", "others",
+    "business",
+    "government service",
+    "private service",
+    "self employed",
+    "professional",
+    "farmer",
+    "homemaker",
+    "retired",
+    "others",
 )
 INCOMES = ("0 â€“ 5l", "5l â€“ 10l", "10l â€“ 15l", "15l â€“ 20l", "20l +")
 RELATIONS = ("father", "mother", "uncle", "aunt", "grandparent", "legal guardian")
 STREETS = (
-    "mathri layout", "khariar road", "basant nagar", "sector 12", "green park",
-    "nehru colony", "gandhi marg", "shanti vihar", "laxmi nagar", "rajaji street",
+    "mathri layout",
+    "khariar road",
+    "basant nagar",
+    "sector 12",
+    "green park",
+    "nehru colony",
+    "gandhi marg",
+    "shanti vihar",
+    "laxmi nagar",
+    "rajaji street",
 )
 ROUTES = (
-    "route 1 â€“ north", "route 2 â€“ east", "route 3 â€“ west", "route 4 â€“ south",
+    "route 1 â€“ north",
+    "route 2 â€“ east",
+    "route 3 â€“ west",
+    "route 4 â€“ south",
 )
 QUALIFICATIONS = ("b.ed", "m.a. b.ed", "m.sc, b.ed", "b.sc, b.ed", "m.com", "b.a.")
 BANKS = (
-    "state bank of india", "hdfc bank", "icici bank", "punjab national bank",
-    "axis bank", "bank of baroda",
+    "state bank of india",
+    "hdfc bank",
+    "icici bank",
+    "punjab national bank",
+    "axis bank",
+    "bank of baroda",
 )
-DEPARTMENTS = ("science", "mathematics", "languages", "social science", "sports", "arts")
+DEPARTMENTS = (
+    "science",
+    "mathematics",
+    "languages",
+    "social science",
+    "sports",
+    "arts",
+)
 
 BOYS = (
-    "aarav", "aditya", "advait", "arjun", "aryan", "atharv", "ayaan", "devansh",
-    "dhruv", "harsh", "ishaan", "kabir", "karthik", "krishna", "manav", "nikhil",
-    "om", "pranav", "reyansh", "rohan", "rudra", "sahil", "samar", "shivansh",
-    "tanmay", "vihaan", "vivaan", "yash",
+    "aarav",
+    "aditya",
+    "advait",
+    "arjun",
+    "aryan",
+    "atharv",
+    "ayaan",
+    "devansh",
+    "dhruv",
+    "harsh",
+    "ishaan",
+    "kabir",
+    "karthik",
+    "krishna",
+    "manav",
+    "nikhil",
+    "om",
+    "pranav",
+    "reyansh",
+    "rohan",
+    "rudra",
+    "sahil",
+    "samar",
+    "shivansh",
+    "tanmay",
+    "vihaan",
+    "vivaan",
+    "yash",
 )
 GIRLS = (
-    "aadhya", "aarohi", "aditi", "advika", "ahana", "ananya", "anika", "avni",
-    "diya", "esha", "gauri", "ira", "ishita", "juhi", "kavya", "kiara", "mahika",
-    "meera", "myra", "navya", "pari", "prisha", "riya", "saanvi", "sara",
-    "shreya", "siya", "trisha", "vanya", "zara",
+    "aadhya",
+    "aarohi",
+    "aditi",
+    "advika",
+    "ahana",
+    "ananya",
+    "anika",
+    "avni",
+    "diya",
+    "esha",
+    "gauri",
+    "ira",
+    "ishita",
+    "juhi",
+    "kavya",
+    "kiara",
+    "mahika",
+    "meera",
+    "myra",
+    "navya",
+    "pari",
+    "prisha",
+    "riya",
+    "saanvi",
+    "sara",
+    "shreya",
+    "siya",
+    "trisha",
+    "vanya",
+    "zara",
 )
 SURNAMES = (
-    "agarwal", "bansal", "chauhan", "das", "d'souza", "deshmukh", "gupta",
-    "iyer", "jain", "joshi", "kapoor", "khan", "kulkarni", "malhotra", "mehta",
-    "menon", "mishra", "nair", "patel", "pillai", "rao", "reddy", "saxena",
-    "sharma", "singh", "sinha", "tiwari", "verma", "yadav",
+    "agarwal",
+    "bansal",
+    "chauhan",
+    "das",
+    "d'souza",
+    "deshmukh",
+    "gupta",
+    "iyer",
+    "jain",
+    "joshi",
+    "kapoor",
+    "khan",
+    "kulkarni",
+    "malhotra",
+    "mehta",
+    "menon",
+    "mishra",
+    "nair",
+    "patel",
+    "pillai",
+    "rao",
+    "reddy",
+    "saxena",
+    "sharma",
+    "singh",
+    "sinha",
+    "tiwari",
+    "verma",
+    "yadav",
 )
 MIDDLE = ("kumar", "raj", "dev", "prasad", "chandra", "lal")
 
@@ -195,8 +323,14 @@ LEAVE_TYPES = ("Medical", "Personal", "Casual", "Sick", "Earned", "OD")
 #: The separation block, spelled the way the screen offers it (`session` is stored
 #: as typed - the Registered tab's filters compare that string).
 SEPARATION_REASONS = (
-    "Rusticated", "Transfer Certificate Issued", "Long Absence", "Fee Default",
-    "Disciplinary Action", "Parent Request", "Relocation", "Others",
+    "Rusticated",
+    "Transfer Certificate Issued",
+    "Long Absence",
+    "Fee Default",
+    "Disciplinary Action",
+    "Parent Request",
+    "Relocation",
+    "Others",
 )
 SEPARATION_SESSIONS = ("Completed Session", "Incomplete Session")
 
@@ -207,9 +341,9 @@ SEPARATION_SESSIONS = ("Completed Session", "Incomplete Session")
 #: in whether the **child** also has an address of their own, and in whether two
 #: children share one parent (the sibling branch).
 CONTACT_SHAPES: tuple[tuple[str, int], ...] = (
-    ("both_emails", 55),          # student + guardian logins
+    ("both_emails", 55),  # student + guardian logins
     ("guardian_email_only", 35),  # the parent's address is the family's way in
-    ("siblings", 10),             # one parent login, two children
+    ("siblings", 10),  # one parent login, two children
 )
 
 #: Which block **names** the guardian, with the weight each is drawn at. The form
@@ -262,7 +396,9 @@ def _cheap_passwords(rounds: int = 4) -> None:
     try:
         pwd_context.update(bcrypt__rounds=rounds)
     except Exception:  # pragma: no cover - passlib version without update()
-        print("[seed] note: could not lower the password cost - this run will be slower")
+        print(
+            "[seed] note: could not lower the password cost - this run will be slower"
+        )
 
 
 def _weighted(rng: random.Random, options: tuple[tuple[str, int], ...]) -> str:
@@ -615,9 +751,7 @@ class SchoolPlanner:
             del index
         return plans
 
-    def _staff_payload(
-        self, role: str, subject_names: list[str] | None = None
-    ) -> dict:
+    def _staff_payload(self, role: str, subject_names: list[str] | None = None) -> dict:
         """One hire form, filled the way the office would fill it."""
         rng = self.rng
         self.serial += 1
@@ -660,7 +794,9 @@ class SchoolPlanner:
 # ---------------------------------------------------------------------------
 
 
-def _share_password(session: Session, user_ids: list[UUID | None], demo_hash: str) -> None:
+def _share_password(
+    session: Session, user_ids: list[UUID | None], demo_hash: str
+) -> None:
     """Give the logins a form just created the demo password.
 
     The form mints a random first-time password per login (that is the point - the
@@ -728,7 +864,9 @@ def _apply_students(
             AdmissionApplicationCreate(**plan.payload, target_academic_year_id=year_id),
         )
         stats["students_added"] += 1
-        _share_password(session, [read.student_user_id, read.guardian_user_id], demo_hash)
+        _share_password(
+            session, [read.student_user_id, read.guardian_user_id], demo_hash
+        )
         if read.student_login_email:
             stats["student_logins"] += 1
         if read.guardian_login_email:
@@ -857,7 +995,6 @@ def _reset(session: Session, school: School) -> None:
         session.commit()
 
 
-
 def _target_label() -> str:
     """`host/db (managed|self-run)` - which database this run would write to.
 
@@ -900,7 +1037,9 @@ def main() -> int:
         "--reset", action="store_true", help="delete what this seeder wrote first"
     )
     parser.add_argument(
-        "--without-teachers", action="store_true", help="skip the staff and the teachers"
+        "--without-teachers",
+        action="store_true",
+        help="skip the staff and the teachers",
     )
     parser.add_argument(
         "--yes",
@@ -963,7 +1102,9 @@ def main() -> int:
                 if school.code.lower() == args.school.lower()
             ]
         if not schools:
-            print(f"[seed] no school found ({args.school or 'any'}) - run make seed first")
+            print(
+                f"[seed] no school found ({args.school or 'any'}) - run make seed first"
+            )
             return 1
 
         # Read before any school is bound: the logins this run must not collide with
@@ -1042,9 +1183,14 @@ def main() -> int:
                     )
                     _apply_students(session, plans, demo_hash, stats, roll_year.id)
                     labels.append(
-                        (f"{classroom.classname}-{name}", _room_id(session, classroom.classname, name))
+                        (
+                            f"{classroom.classname}-{name}",
+                            _room_id(session, classroom.classname, name),
+                        )
                     )
-                    print(f"[seed] {school.code}: {classroom.classname}-{name} -> {len(plans)} students")
+                    print(
+                        f"[seed] {school.code}: {classroom.classname}-{name} -> {len(plans)} students"
+                    )
 
             if not args.without_teachers:
                 _apply_staff(
@@ -1068,13 +1214,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-
-
-
-
-
-
-
-

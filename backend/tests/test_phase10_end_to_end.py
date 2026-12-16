@@ -22,7 +22,6 @@ Runs under pytest.
 """
 
 import importlib
-from tests.exam_helpers import publish
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -82,6 +81,7 @@ from app.domains.people.teachers.workload import repository as workload_reposito
 from app.domains.services.leave import workflow as leave_workflow
 from app.domains.services.leave.schemas import LeaveApplyIn
 from tests.course_support import section_subject
+from tests.exam_helpers import publish
 
 #: A fixed Monday, so "yesterday's due date" never depends on when the suite ran.
 MON = date(2026, 11, 16)
@@ -245,7 +245,9 @@ def seed(session: Session) -> dict:
     other_room = _room(session, "Class 9", "B", 9)
 
     # Everything names the section's own subject; there is no school-wide one.
-    maths_course = section_subject(session, room.id, "mathematics", code="MTH", year=year)
+    maths_course = section_subject(
+        session, room.id, "mathematics", code="MTH", year=year
+    )
     science_course = section_subject(session, room.id, "science", code="SCI", year=year)
 
     meera, meera_user = _teacher(session, "meera@test", "EMP-P10-1")

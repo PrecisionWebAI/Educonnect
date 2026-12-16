@@ -298,7 +298,6 @@ def test_without_a_rule_the_heaviest_load_is_the_denominator(seeded):
     assert report.workload.capacity == 6
 
 
-
 def test_the_performance_tile_reads_the_session_and_invents_no_score(seeded):
     """The tile and the Performance tab share one calculation.
 

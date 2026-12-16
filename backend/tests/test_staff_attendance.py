@@ -829,9 +829,9 @@ def test_marking_a_closed_day_is_refused_and_names_why(seeded):
 
     assert caught.value.status_code == 409
     assert "Sunday" in caught.value.detail
-    assert (
-        seeded.session.exec(select(StaffAttendanceRecord)).first() is None
-    ), "nothing was written"
+    assert seeded.session.exec(select(StaffAttendanceRecord)).first() is None, (
+        "nothing was written"
+    )
 
 
 def test_a_person_cannot_mark_themselves_on_a_closed_day(seeded):
@@ -903,7 +903,9 @@ def test_a_principal_with_no_staff_record_gets_one_and_marks_their_day(seeded):
 
     with pytest.raises(HTTPException) as again:  # one mark a day, still
         service.mark_self(
-            seeded.session, AttendanceSelfIn(date=DAY, status="absent"), seeded.principal
+            seeded.session,
+            AttendanceSelfIn(date=DAY, status="absent"),
+            seeded.principal,
         )
     assert again.value.status_code == 409
 
@@ -1003,7 +1005,10 @@ def test_mark_all_present_works_with_non_teaching_staff_on_the_roll(seeded):
 
     marked = service.mark_bulk(
         seeded.session,
-        _bulk(seeded, [(row_employee, "present") for row_employee in (accountant, seeded.one)]),
+        _bulk(
+            seeded,
+            [(row_employee, "present") for row_employee in (accountant, seeded.one)],
+        ),
         seeded.principal,
     )
 

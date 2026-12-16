@@ -27,13 +27,13 @@ import pytest
 from fastapi import HTTPException
 from sqlmodel import select
 
+from app.domains.academic.classroom.course.models import ClassroomSubject
 from app.domains.academic.classroom.exams.models import Exam, ExamPaper, Mark
 from app.domains.academic.classroom.exams.plan import class_test, service
 from app.domains.academic.classroom.exams.plan.schemas import (
     ClassTestCreateIn,
     ClassTestUpdateIn,
 )
-from app.domains.academic.classroom.course.models import ClassroomSubject
 from app.domains.auth.models import UserRole
 from app.domains.main.notifications.models import Notification
 from tests.course_support import section_subject
@@ -64,12 +64,12 @@ def world():
 
 
 def create_in(data, **over):
-    base = dict(
-        classroom_subject_id=data["maths"].id,
-        section_ids=[data["room"].id],
-        exam_date=DAY,
-        total_marks=Decimal("50"),
-    )
+    base = {
+        "classroom_subject_id": data["maths"].id,
+        "section_ids": [data["room"].id],
+        "exam_date": DAY,
+        "total_marks": Decimal("50"),
+    }
     base.update(over)
     return ClassTestCreateIn(**base)
 
@@ -265,10 +265,10 @@ def test_a_passing_grade_with_its_own_custom_percentage_is_kept_on_the_paper():
 def test_a_pass_line_that_cannot_be_true_stops_the_save():
     session, data = world()
     for bad in (
-        dict(pass_mode="marks", passing_marks=Decimal("51")),
-        dict(pass_mode="grade"),
-        dict(pass_mode="grade", passing_grade="PQR"),
-        dict(pass_mode="percent"),
+        {"pass_mode": "marks", "passing_marks": Decimal("51")},
+        {"pass_mode": "grade"},
+        {"pass_mode": "grade", "passing_grade": "PQR"},
+        {"pass_mode": "percent"},
     ):
         with pytest.raises(HTTPException) as caught:
             class_test.create_class_test(session, create_in(data, **bad), data["meera"])
@@ -383,12 +383,17 @@ def test_a_changed_note_only_says_the_note_changed():
         session, create_in(data, family_note="Bring a ruler"), data["meera"]
     )
     class_test.update_class_test(
-        session, exam.id, ClassTestUpdateIn(family_note="Bring a compass"), data["meera"]
+        session,
+        exam.id,
+        ClassTestUpdateIn(family_note="Bring a compass"),
+        data["meera"],
     )
     changed = heard(session, class_test.EVENT_NOTE_CHANGED)
     assert changed
     assert all("changed" in row.body for row in changed)
-    assert all("compass" not in row.body for row in changed), "it does not repeat the note"
+    assert all("compass" not in row.body for row in changed), (
+        "it does not repeat the note"
+    )
     assert not heard(session, class_test.EVENT_RESCHEDULED)
     assert not heard(session, class_test.EVENT_UPDATED)
     assert session.get(Exam, exam.id).family_note == "Bring a compass"
@@ -403,7 +408,9 @@ def test_saving_without_a_change_tells_nobody():
     class_test.update_class_test(
         session,
         exam.id,
-        ClassTestUpdateIn(exam_date=DAY, total_marks=Decimal("50"), family_note="Bring a ruler"),
+        ClassTestUpdateIn(
+            exam_date=DAY, total_marks=Decimal("50"), family_note="Bring a ruler"
+        ),
         data["meera"],
     )
     assert len(session.exec(select(Notification)).all()) == before
@@ -423,7 +430,10 @@ def test_total_marks_cannot_go_below_a_mark_already_entered():
     session.commit()
     with pytest.raises(HTTPException) as caught:
         class_test.update_class_test(
-            session, exam.id, ClassTestUpdateIn(total_marks=Decimal("30")), data["meera"]
+            session,
+            exam.id,
+            ClassTestUpdateIn(total_marks=Decimal("30")),
+            data["meera"],
         )
     assert caught.value.status_code == 422
     assert session.exec(select(ExamPaper)).first().max_marks == Decimal("50")
@@ -436,9 +446,7 @@ def test_sections_can_be_added_and_removed_but_not_once_they_have_marks():
     out = class_test.update_class_test(
         session,
         exam.id,
-        ClassTestUpdateIn(
-            section_ids=both, taken_by_employee_id=data["employee"].id
-        ),
+        ClassTestUpdateIn(section_ids=both, taken_by_employee_id=data["employee"].id),
         data["office"],
     )
     assert {p.classroom_id for p in out.papers} == set(both)
@@ -472,7 +480,9 @@ def test_sections_can_be_added_and_removed_but_not_once_they_have_marks():
 
 def test_moving_to_a_taken_date_warns_before_it_saves():
     session, data = world()
-    class_test.create_class_test(session, create_in(data, exam_date=NEXT_DAY), data["meera"])
+    class_test.create_class_test(
+        session, create_in(data, exam_date=NEXT_DAY), data["meera"]
+    )
     exam = class_test.create_class_test(session, create_in(data), data["meera"])
     with pytest.raises(HTTPException) as caught:
         class_test.update_class_test(
@@ -480,9 +490,12 @@ def test_moving_to_a_taken_date_warns_before_it_saves():
         )
     assert caught.value.status_code == 409 and code_of(caught) == "DUPLICATE_EXAM"
     assert session.get(Exam, exam.id) is not None
-    assert {p.exam_date for p in session.exec(
-        select(ExamPaper).where(ExamPaper.exam_id == exam.id)
-    ).all()} == {DAY}, "nothing moved"
+    assert {
+        p.exam_date
+        for p in session.exec(
+            select(ExamPaper).where(ExamPaper.exam_id == exam.id)
+        ).all()
+    } == {DAY}, "nothing moved"
 
 
 # ------------------------------------------------------- cancel and delete
@@ -512,7 +525,9 @@ def test_a_test_with_marks_is_cancelled_never_deleted():
     session.commit()
     with pytest.raises(HTTPException) as caught:
         class_test.delete_class_test(session, exam.id, data["meera"])
-    assert caught.value.status_code == 409 and "Cancel it instead" in caught.value.detail
+    assert (
+        caught.value.status_code == 409 and "Cancel it instead" in caught.value.detail
+    )
 
     out = class_test.cancel_class_test(session, exam.id, data["meera"])
     assert out.status == "cancelled"
@@ -524,7 +539,10 @@ def test_a_test_with_marks_is_cancelled_never_deleted():
     assert again.value.status_code == 409
     with pytest.raises(HTTPException) as edit:
         class_test.update_class_test(
-            session, exam.id, ClassTestUpdateIn(total_marks=Decimal("40")), data["meera"]
+            session,
+            exam.id,
+            ClassTestUpdateIn(total_marks=Decimal("40")),
+            data["meera"],
         )
     assert edit.value.status_code == 409
 
@@ -570,7 +588,9 @@ def test_the_class_teacher_sees_the_tests_of_their_section_without_holding_the_s
     )
     seen = service.list_exams(session, jaya_user)
     assert [e.id for e in seen] == [exam.id]
-    assert any(p.can_edit for p in seen[0].papers if p.classroom_id == data["other_room"].id)
+    assert any(
+        p.can_edit for p in seen[0].papers if p.classroom_id == data["other_room"].id
+    )
 
 
 def test_a_teacher_with_no_link_to_the_test_does_not_see_it():

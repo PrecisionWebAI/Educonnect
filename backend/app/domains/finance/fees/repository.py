@@ -1,6 +1,15 @@
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlmodel import Session, select
+
+from app.domains.academic.classroom.academics.models import (
+    ClassName,
+    Classroom,
+)
+from app.domains.academic.classroom.academics.repository import find_classroom
+from app.domains.academic.classroom.students.models import Student
+from app.domains.operations.fees_structure.models import FeeStructure
 
 from .models import FeeTransaction
 from .schemas import FeeTransactionCreate

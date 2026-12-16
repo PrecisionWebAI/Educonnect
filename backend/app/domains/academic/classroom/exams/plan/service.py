@@ -61,11 +61,11 @@ from app.domains.academic.classroom.students.models import (
 from app.domains.admin.settings import values as setting_values
 from app.domains.admin.settings import year_scope
 from app.domains.admin.settings.academic_year_context import current_academic_year_id
+from app.domains.admin.users.models import User
 from app.domains.auth.roles import role_codenames, roles_of
 from app.domains.auth.service import BYPASS_ROLES, AuthorizationService
 from app.domains.main.notifications import events
 from app.domains.main.notifications.models import Notification
-from app.domains.admin.users.models import User
 from app.domains.people.staff.models import Employee
 
 from . import grades, groups, marking, marks_text, people, setup
@@ -74,9 +74,9 @@ from .schemas import (
     ExamPaperRead,
     ExamRead,
     ExamUpdateIn,
+    GradeModeIn,
     LadderRungRead,
     MarkAuditRead,
-    GradeModeIn,
     MarkChangeIn,
     MarkEntryIn,
     MarksSavedRead,
@@ -1539,7 +1539,9 @@ def list_exams(
         statement = statement.where(Exam.status == status)
     exams = list(
         session.exec(
-            statement.order_by(Exam.start_date.desc().nullslast(), Exam.created_at.desc())
+            statement.order_by(
+                Exam.start_date.desc().nullslast(), Exam.created_at.desc()
+            )
         ).all()
     )
 
@@ -1727,7 +1729,9 @@ def _checked_score(paper: ExamPaper, entry: MarkEntryIn) -> tuple[Decimal | None
 GRADE_MODES = ("auto", "na", "manual")
 
 
-def _own_grade(paper: ExamPaper, entry, student: Student, is_absent: bool) -> str | None:
+def _own_grade(
+    paper: ExamPaper, entry, student: Student, is_absent: bool
+) -> str | None:
     """The grade to keep on a mark: the teacher's own when the paper is `manual`, else none.
     In `manual` a scored child cannot be saved without one."""
     if (paper.grade_mode or "auto") != "manual" or is_absent:
@@ -1786,15 +1790,14 @@ def save_marks(
     # Each mark belongs to the child's enrollment of this exam's session year, so
     # promotion and de-promotion can follow it. One query for the whole sheet.
     enrolments: dict[UUID, UUID] = (
-        {
-            student_id: enrolment_id
-            for student_id, enrolment_id in session.exec(
+        dict(
+            session.exec(
                 select(Enrollment.student_id, Enrollment.id).where(
                     Enrollment.academic_year_id == exam.academic_year_id,
                     Enrollment.student_id.in_(list(allowed)),
                 )
             ).all()
-        }
+        )
         if exam.academic_year_id is not None and allowed
         else {}
     )
@@ -1871,7 +1874,9 @@ def set_grade_mode(
                 continue
             text = given.get(student_id) or (mark.grade or "").strip()
             if not text:
-                missing.append(_name_of(students[student_id]) if student_id in students else "")
+                missing.append(
+                    _name_of(students[student_id]) if student_id in students else ""
+                )
             else:
                 mark.grade = text
                 session.add(mark)
@@ -1914,7 +1919,9 @@ def publish_paper(session: Session, paper_id: UUID, user) -> ExamPaperRead:
         )
     if (paper.grade_mode or "auto") == "manual":
         ungraded = [
-            m for m in marks if m.marks_obtained is not None and not (m.grade or "").strip()
+            m
+            for m in marks
+            if m.marks_obtained is not None and not (m.grade or "").strip()
         ]
         if ungraded:
             raise HTTPException(
@@ -1922,7 +1929,9 @@ def publish_paper(session: Session, paper_id: UUID, user) -> ExamPaperRead:
                 detail=f"{len(ungraded)} student(s) have no grade yet. Enter their grades, then publish.",
             )
     # Every child needs a score or an absence before the families are told anything.
-    entered = {m.student_id for m in marks if m.is_absent or m.marks_obtained is not None}
+    entered = {
+        m.student_id for m in marks if m.is_absent or m.marks_obtained is not None
+    }
     waiting = [
         student
         for student in _section_students(session, paper).values()
@@ -1965,7 +1974,9 @@ def publish_paper(session: Session, paper_id: UUID, user) -> ExamPaperRead:
         student = session.get(Student, mark.student_id)
         if student is None:
             continue
-        line = marks_text.result_line(paper, marks_text.figures(paper, mark, ladder), mode)
+        line = marks_text.result_line(
+            paper, marks_text.figures(paper, mark, ladder), mode
+        )
         # Each family hears **its own child's** marks, never the class's.
         _tell_students(
             session,
@@ -2014,7 +2025,9 @@ def change_mark(
 
     ladder = marks_text.ladder_of(session, paper)
     mode = setup.school_display_mode(session)
-    before = marks_text.result_line(paper, marks_text.figures(paper, mark, ladder), mode)
+    before = marks_text.result_line(
+        paper, marks_text.figures(paper, mark, ladder), mode
+    )
     session.add(
         MarksAudit(
             marks_id=mark.id,
@@ -2029,7 +2042,11 @@ def change_mark(
     mark.marks_obtained = value
     mark.is_absent = is_absent
     if (paper.grade_mode or "auto") == "manual":
-        mark.grade = None if is_absent else (_own_grade(paper, payload, student, is_absent) or mark.grade)
+        mark.grade = (
+            None
+            if is_absent
+            else (_own_grade(paper, payload, student, is_absent) or mark.grade)
+        )
     mark.entered_by = getattr(user, "id", None)
     session.add(mark)
     session.commit()
@@ -2070,14 +2087,15 @@ def mark_history(session: Session, paper_id: UUID, user) -> list[MarkAuditRead]:
         .where(Mark.exam_paper_id == paper.id)
         .order_by(MarksAudit.changed_at.desc())
     ).all()
-    who_ids = {audit.changed_by_user_id for audit, _, _ in rows if audit.changed_by_user_id}
+    who_ids = {
+        audit.changed_by_user_id for audit, _, _ in rows if audit.changed_by_user_id
+    }
     who = (
-        {
-            uid: name
-            for uid, name in session.exec(
+        dict(
+            session.exec(
                 select(User.id, User.full_name).where(User.id.in_(who_ids))
             ).all()
-        }
+        )
         if who_ids
         else {}
     )

@@ -64,6 +64,7 @@ def memory_session() -> Session:
     SQLModel.metadata.create_all(engine)
     return Session(engine)
 
+
 def seed(session: Session) -> dict:
     """A school, the class catalog, and **another** family already on file.
 
@@ -319,7 +320,10 @@ SCENARIOS = (
         "a sibling reuses the guardian already on file",
         check_a_sibling_reuses_the_guardian_on_file,
     ),
-    ("a form with no family contact is refused", check_a_form_missing_the_family_is_refused),
+    (
+        "a form with no family contact is refused",
+        check_a_form_missing_the_family_is_refused,
+    ),
     (
         "editing the contact moves the whole person",
         check_editing_the_contact_moves_the_whole_person,
@@ -329,5 +333,3 @@ SCENARIOS = (
         check_the_popup_names_the_person_and_their_children,
     ),
 )
-
-

@@ -121,12 +121,16 @@ def room_filter(session: Session, classroom_id):
     many = not isinstance(classroom_id, UUID)
     rooms = list(classroom_id) if many else classroom_id
     if not viewing_other_year(session):
-        return Student.classroom_id.in_(rooms) if many else Student.classroom_id == rooms
+        return (
+            Student.classroom_id.in_(rooms) if many else Student.classroom_id == rooms
+        )
     viewed = current_academic_year(session)
     return Student.id.in_(
         select(Enrollment.student_id).where(
             Enrollment.academic_year_id == viewed.id,
-            Enrollment.classroom_id.in_(rooms) if many else Enrollment.classroom_id == rooms,
+            Enrollment.classroom_id.in_(rooms)
+            if many
+            else Enrollment.classroom_id == rooms,
             Enrollment.status == "active",
         )
     )

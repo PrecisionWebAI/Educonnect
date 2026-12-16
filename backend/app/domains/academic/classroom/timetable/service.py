@@ -24,8 +24,8 @@ from . import repository
 from .models import BellSchedule, TimetablePeriod
 from .schemas import (
     BellScheduleWrite,
-    ExtraClassesWrite,
     BellSlotRead,
+    ExtraClassesWrite,
     TimetablePeriodCreate,
     TimetablePeriodRead,
     TimetableSlotRead,
@@ -387,7 +387,9 @@ def extra_slots(session: Session) -> list[BellSlotRead]:
     return _slots_read([BellSchedule(**row) for row in rows], prefix="E", extra=True)
 
 
-def set_bell_schedule(session: Session, payload: BellScheduleWrite) -> list[BellSlotRead]:
+def set_bell_schedule(
+    session: Session, payload: BellScheduleWrite
+) -> list[BellSlotRead]:
     """Lay the day out from "N periods, breaks after these periods".
 
     Rows are written back to back from `start_time`: each lesson runs
@@ -408,13 +410,19 @@ def set_bell_schedule(session: Session, payload: BellScheduleWrite) -> list[Bell
                 extra.period_minutes,
                 EXTRA_FIRST_NO,
             )
-            if extra.position == "after" and rows[0]["start_time"] < slots[-1]["end_time"]:
+            if (
+                extra.position == "after"
+                and rows[0]["start_time"] < slots[-1]["end_time"]
+            ):
                 raise HTTPException(
                     status_code=422,
                     detail="Extra classes after the day must start once the last "
                     f"regular period ends ({slots[-1]['end_time']:%H:%M}).",
                 )
-            if extra.position == "before" and rows[-1]["end_time"] > slots[0]["start_time"]:
+            if (
+                extra.position == "before"
+                and rows[-1]["end_time"] > slots[0]["start_time"]
+            ):
                 raise HTTPException(
                     status_code=422,
                     detail="Extra classes before the day must end by the first "

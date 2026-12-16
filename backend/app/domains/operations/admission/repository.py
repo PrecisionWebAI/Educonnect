@@ -63,9 +63,7 @@ def separated() -> ColumnElement[bool]:
     )
 
 
-def stats(
-    session: Session, academic_year_id: UUID | None = None
-) -> dict[str, int]:
+def stats(session: Session, academic_year_id: UUID | None = None) -> dict[str, int]:
     """The Admission screen's tiles, counted by the database for **this school**.
 
     An academic-year filter joins the year's enrollment; no filter keeps the old

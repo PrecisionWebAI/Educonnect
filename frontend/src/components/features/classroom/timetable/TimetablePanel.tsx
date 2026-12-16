@@ -225,7 +225,6 @@ function SetupFields({
 /** How the edit card names each kind of class. */
 const KIND_LABEL = { regular: "Regular", extra: "Extra classes" } as const;
 
-
 export default function TimetablePanel({
     sectionId,
     classroomId,

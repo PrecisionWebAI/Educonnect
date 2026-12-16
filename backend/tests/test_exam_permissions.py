@@ -45,7 +45,6 @@ from app.domains.academic.classroom.exams.plan.schemas import (
     ClassTestUpdateIn,
     MarkChangeIn,
     SchoolExamCreateIn,
-    SchoolExamRowIn,
     SchoolExamUpdateIn,
     SyllabusIn,
 )
@@ -98,7 +97,9 @@ class Scene:
 
     def _with_role(self, role: str):
         user = _user(self.session, f"{role}@matrix.test")
-        self.session.add(UserRole(user_id=user.id, role_id=_role(self.session, role).id))
+        self.session.add(
+            UserRole(user_id=user.id, role_id=_role(self.session, role).id)
+        )
         self.session.commit()
         return user
 
@@ -106,7 +107,7 @@ class Scene:
     def test_of(self, subject="maths", **over):
         extra = {}
         if subject == "science":
-            extra = dict(taken_by_employee_id=self.data["employee"].id)
+            extra = {"taken_by_employee_id": self.data["employee"].id}
         return make_test(
             self.session,
             self.data,
@@ -154,9 +155,12 @@ class Scene:
 def schedule_test(subject):
     def run(s: Scene, user):
         make_test(
-            s.session, s.data, user=user, classroom_subject_id=s.data[subject].id,
+            s.session,
+            s.data,
+            user=user,
+            classroom_subject_id=s.data[subject].id,
             **(
-                dict(taken_by_employee_id=s.data["employee"].id)
+                {"taken_by_employee_id": s.data["employee"].id}
                 if subject == "science"
                 else {}
             ),
@@ -208,7 +212,9 @@ def delete_sheet(s: Scene, user):
 def write_syllabus(subject):
     def run(s: Scene, user):
         paper = s.paper(s.sheet(), subject)
-        school_exam.set_syllabus(s.session, paper.id, SyllabusIn(syllabus_text="Chapter 1"), user)
+        school_exam.set_syllabus(
+            s.session, paper.id, SyllabusIn(syllabus_text="Chapter 1"), user
+        )
 
     return run
 
@@ -256,7 +262,11 @@ def marks_change(s: Scene, user):
     exam = s.test_of()
     paper = s.marked(exam, publish=True)
     service.change_mark(
-        s.session, paper.id, s.data["aarav"].id, MarkChangeIn(marks_obtained=D("30")), user
+        s.session,
+        paper.id,
+        s.data["aarav"].id,
+        MarkChangeIn(marks_obtained=D("30")),
+        user,
     )
 
 

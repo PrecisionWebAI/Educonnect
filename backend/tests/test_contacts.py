@@ -110,7 +110,9 @@ def seed(session: Session) -> dict:
     * `stranger` - a second guardian with a number and an address of their own.
     """
     _school(session)
-    parent_user = _user(session, "parent@test", "parent person", ["teacher", "guardian"])
+    parent_user = _user(
+        session, "parent@test", "parent person", ["teacher", "guardian"]
+    )
     parent = Guardian(
         name="parent person",
         phone="9000000101",
@@ -322,5 +324,3 @@ SCENARIOS = (
     ("an edit moves every row of one person", check_sync_moves_every_row_of_one_person),
     ("a contact is never taken over", check_sync_never_takes_another_persons_contact),
 )
-
-

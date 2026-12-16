@@ -47,12 +47,12 @@ class CoverageChapterIn(CanonicalRequest):
     chapter: str = Field(min_length=1)
     targetMarks: int = Field(default=0, ge=0)  # marks or percent, per mode
     auto: bool = True  # True = target is 0, so questions are distributed randomly
-    topics: list[CoverageTopicIn] = []
+    topics: list[CoverageTopicIn] = Field(default_factory=list)
 
 
 class CoveragePlanIn(CanonicalRequest):
     mode: CoverageMode = CoverageMode.auto
-    chapters: list[CoverageChapterIn] = []
+    chapters: list[CoverageChapterIn] = Field(default_factory=list)
     totalAllocated: int = Field(default=0, ge=0)  # sum computed by the frontend
 
 
@@ -73,7 +73,7 @@ class QuestionIn(CanonicalRequest):
     topic: str | None = None
     chapter: str = ""
     image: dict[str, Any] | None = None  # ImageRef shape (frontend)
-    sourceRefs: list[str] = []
+    sourceRefs: list[str] = Field(default_factory=list)
     locked: bool = False
     origin: str = "teacher"  # "ai" | "teacher"
     recommendedMarks: int | None = Field(default=None, ge=1)
@@ -94,7 +94,7 @@ class SourceIn(CanonicalRequest):
     label: str
     # Optional detail — for Type-D (pasted notes) and retrieval metadata
     textExcerpt: str | None = None
-    chapters: list[str] = []
+    chapters: list[str] = Field(default_factory=list)
     pages: str | None = None
     url: str | None = None
     fileName: str | None = None
@@ -443,8 +443,8 @@ class SourceCreate(CanonicalRequest):
     label: str = ""
     kind: str = "knowledge"  # "knowledge" | "pattern"
     strictness: str = "Strict"  # Strict | Flexible | Creative
-    chapters: list[str] = []
-    tags: list[str] = []
+    chapters: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
     teacherName: str = ""
     url: str | None = None
     textExcerpt: str | None = None

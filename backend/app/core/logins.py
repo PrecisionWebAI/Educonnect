@@ -14,8 +14,8 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
-from app.domains.auth.models import UserRole
 from app.domains.admin.users.models import User
+from app.domains.auth.models import UserRole
 
 
 def delete_login(session: Session, user_id: UUID | None) -> bool:

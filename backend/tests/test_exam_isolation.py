@@ -14,7 +14,6 @@ the dedupe key of the first.
 Runs under pytest.
 """
 
-from tests.exam_helpers import publish
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -41,10 +40,11 @@ from app.domains.academic.classroom.exams.plan.schemas import (
 from app.domains.admin.platform.models import School
 from app.domains.main.notifications.models import Notification
 from tests.course_support import section_subject
+from tests.exam_helpers import publish
 from tests.test_classroom_exams import _room, _student
 from tests.test_exam_class_test import heard, world
 from tests.test_exam_marks_entry import entry, make_test, save, told
-from tests.test_exam_school_exam import make, rows
+from tests.test_exam_school_exam import make
 
 D = Decimal
 DAY = date(2027, 1, 12)
@@ -114,7 +114,12 @@ def build_other_school(session) -> Other:
         session.add(mark)
         session.commit()
         other = Other()
-        other.school, other.room, other.course, other.student = school, room, course, student
+        other.school, other.room, other.course, other.student = (
+            school,
+            room,
+            course,
+            student,
+        )
         other.test, other.sheet = test, sheet
         other.test_paper, other.sheet_paper, other.mark = papers[0], papers[1], mark
         return other
@@ -154,7 +159,9 @@ def test_the_list_never_mentions_another_school(two_schools):
     assert len(ids) == 1
 
 
-def test_marks_of_another_school_cannot_be_read_written_published_or_corrected(two_schools):
+def test_marks_of_another_school_cannot_be_read_written_published_or_corrected(
+    two_schools,
+):
     session, data, other = two_schools
     admin = data["office"]
     paper = other.test_paper.id
@@ -179,7 +186,9 @@ def test_another_schools_syllabus_is_a_404_to_read_and_to_write(two_schools):
             session, other.sheet_paper.id, SyllabusIn(syllabus_text="mine now"), admin
         )
     )
-    assert session.get(ExamPaper, other.sheet_paper.id).syllabus_text == "their syllabus"
+    assert (
+        session.get(ExamPaper, other.sheet_paper.id).syllabus_text == "their syllabus"
+    )
 
 
 def test_another_schools_class_test_and_date_sheet_cannot_be_edited_cancelled_or_deleted(
@@ -207,13 +216,15 @@ def test_another_schools_class_test_and_date_sheet_cannot_be_edited_cancelled_or
 def test_nothing_can_be_scheduled_into_another_school(two_schools):
     session, data, other = two_schools
     admin = data["office"]
-    base = dict(exam_date=DAY, total_marks=D("50"))
+    base = {"exam_date": DAY, "total_marks": D("50")}
     # Their subject as the anchor, their section among ours, their section alone.
     not_found(
         lambda: class_test.create_class_test(
             session,
             ClassTestCreateIn(
-                classroom_subject_id=other.course.id, section_ids=[other.room.id], **base
+                classroom_subject_id=other.course.id,
+                section_ids=[other.room.id],
+                **base,
             ),
             admin,
         )
@@ -236,7 +247,9 @@ def test_nothing_can_be_scheduled_into_another_school(two_schools):
     not_found(
         lambda: school_exam.create_school_exam(
             session,
-            SchoolExamCreateIn(classroom_id=other.room.id, exam_type="unit_test", rows=[row]),
+            SchoolExamCreateIn(
+                classroom_id=other.room.id, exam_type="unit_test", rows=[row]
+            ),
             admin,
         )
     )
@@ -263,13 +276,13 @@ def test_the_result_overview_of_another_schools_section_is_a_404(two_schools):
 
 
 def test_another_schools_test_is_not_a_duplicate_of_ours(two_schools):
-    session, data, other = two_schools
+    session, data, _other = two_schools
     # Theirs is Mathematics on the same day as ours: still no warning for us.
     make_test(session, data, exam_date=DAY)
 
 
 def test_nothing_this_school_does_ever_notifies_the_other(two_schools):
-    session, data, other = two_schools
+    session, data, _other = two_schools
     exam = make_test(session, data)
     save(session, exam.papers[0].id, [entry(data["aarav"], 40)], data["meera"])
     publish(session, exam.papers[0].id, data["meera"])
@@ -282,7 +295,7 @@ def test_nothing_this_school_does_ever_notifies_the_other(two_schools):
 
 
 def test_the_reminder_job_for_one_school_never_touches_anothers_papers(two_schools):
-    session, data, other = two_schools
+    session, _data, other = two_schools
     tomorrow = datetime.utcnow().date() + timedelta(days=1)
     mine = session.info["school_id"]
     session.info["school_id"] = other.school.id
@@ -334,10 +347,16 @@ def test_two_corrections_of_the_same_mark_both_tell_the_family():
     publish(session, paper.id, data["meera"])
     for value in ("10", "20"):
         service.change_mark(
-            session, paper.id, data["aarav"].id,
-            MarkChangeIn(marks_obtained=D(value)), data["meera"],
+            session,
+            paper.id,
+            data["aarav"].id,
+            MarkChangeIn(marks_obtained=D(value)),
+            data["meera"],
         )
-    assert len(told(session, service.EVENT_EXAM_MARK_CHANGED, data["aarav_parent"].id)) == 2
+    assert (
+        len(told(session, service.EVENT_EXAM_MARK_CHANGED, data["aarav_parent"].id))
+        == 2
+    )
 
 
 def test_each_change_after_publishing_a_date_sheet_is_told_and_a_repeat_is_not():
@@ -347,9 +366,14 @@ def test_each_change_after_publishing_a_date_sheet_is_told_and_a_repeat_is_not()
     maths = next(p for p in exam.papers if p.classroom_subject_id == data["maths"].id)
 
     for text in ("Fractions", "Fractions, decimals", "Fractions, decimals, ratio"):
-        school_exam.set_syllabus(session, maths.id, SyllabusIn(syllabus_text=text), data["office"])
+        school_exam.set_syllabus(
+            session, maths.id, SyllabusIn(syllabus_text=text), data["office"]
+        )
     school_exam.set_syllabus(
-        session, maths.id, SyllabusIn(syllabus_text="Fractions, decimals, ratio"), data["office"]
+        session,
+        maths.id,
+        SyllabusIn(syllabus_text="Fractions, decimals, ratio"),
+        data["office"],
     )
     assert len(told(session, school_exam.EVENT_SYLLABUS, data["aarav_parent"].id)) == 3
 

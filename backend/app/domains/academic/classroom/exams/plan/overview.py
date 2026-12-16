@@ -152,9 +152,7 @@ def fold(
     return rows, total
 
 
-def stats_of(
-    total: Decimal, results: list[marks_text.Figures]
-) -> OverviewStatsRead:
+def stats_of(total: Decimal, results: list[marks_text.Figures]) -> OverviewStatsRead:
     """The class view of one test: average, highest, lowest, passed, failed.
 
     Absent children are counted as absent and stay out of every figure; a child with no
@@ -244,10 +242,14 @@ def _build(
     unpublished = len(papers) - len(published)
     marks = _marks(session, [paper.id for paper, _, _ in published])
     school_ladder = setup.school_ladder(session)
-    ladders = {paper.id: marks_text.ladder_of(session, paper) for paper, _, _ in published}
+    ladders = {
+        paper.id: marks_text.ladder_of(session, paper) for paper, _, _ in published
+    }
     mode = setup.school_display_mode(session)
 
-    by_room: dict[UUID, list[tuple[ExamPaper, Exam, ClassroomSubject]]] = defaultdict(list)
+    by_room: dict[UUID, list[tuple[ExamPaper, Exam, ClassroomSubject]]] = defaultdict(
+        list
+    )
     for row in papers:
         by_room[row[2].classroom_id].append(row)
 
@@ -258,7 +260,9 @@ def _build(
         is_out = paper.published_at is not None
         if with_stats and is_out:
             figures = [
-                marks_text.figures(paper, marks.get((paper.id, student.id)), ladders[paper.id])
+                marks_text.figures(
+                    paper, marks.get((paper.id, student.id)), ladders[paper.id]
+                )
                 for student, room in students
                 if room == course.classroom_id and (paper.id, student.id) in marks
             ]
@@ -372,14 +376,13 @@ def _children_with_rooms(
     if not child_ids:
         return []
     roll = year_scope.placed(session)
-    placed = {
-        student_id: room
-        for student_id, room in session.exec(
+    placed = dict(
+        session.exec(
             select(roll.c.student_id, roll.c.classroom_id).where(
                 roll.c.student_id.in_(child_ids)
             )
         ).all()
-    }
+    )
     children = session.exec(select(Student).where(Student.id.in_(child_ids))).all()
     return [(child, placed.get(child.id)) for child in children]
 

@@ -21,14 +21,14 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from app.core.config import settings
 from app.core.db import engine
 from app.core.security import get_password_hash
-from app.domains.auth.permissions_repository import seed_roles
-from app.domains.auth.roles import set_user_roles
 from app.core.tenancy import bound_to
 from app.domains.admin.platform.models import School
 from app.domains.admin.settings.academic_year_context import (
     ensure_current_academic_year,
 )
 from app.domains.admin.users.models import User
+from app.domains.auth.permissions_repository import seed_roles
+from app.domains.auth.roles import set_user_roles
 
 #: Schools this seed registers. `code` is the slug/key, `login` is the admin's
 #: address, `admin_name` is the person (not the school), `password` is what that

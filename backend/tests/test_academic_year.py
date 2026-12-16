@@ -161,7 +161,9 @@ def test_no_name_opens_the_academic_year_we_are_in(world):
     opened = open_year(world, start_year=None)
 
     today = date.today()
-    start_year = today.year if today.month >= ACADEMIC_YEAR_START_MONTH else today.year - 1
+    start_year = (
+        today.year if today.month >= ACADEMIC_YEAR_START_MONTH else today.year - 1
+    )
     assert opened.start_date == date(start_year, 4, 1)
     assert opened.end_date == date(start_year + 1, 3, 31)
     assert world.session.exec(select(AcademicYear)).one().is_current
@@ -278,7 +280,9 @@ def test_current_read_is_none_until_a_year_is_opened(world):
 def test_the_current_route_is_auth_only_and_ensures_the_default_year(world):
     """Every signed-in school role gets a running year, even on the first read."""
     route = next(
-        route for route in module.router.routes if route.path == "/academic-years/current"
+        route
+        for route in module.router.routes
+        if route.path == "/academic-years/current"
     )
     permissions = [
         getattr(dependency.call, "permission", None)
@@ -340,11 +344,14 @@ def test_reading_an_existing_current_year_backfills_legacy_students(world):
 
     # A second read is a no-op: the unique key and the "already has" set agree.
     module.read_current_academic_year(world.session, None)
-    assert len(
-        world.session.exec(
-            select(Enrollment).where(Enrollment.academic_year_id == year.id)
-        ).all()
-    ) == 2
+    assert (
+        len(
+            world.session.exec(
+                select(Enrollment).where(Enrollment.academic_year_id == year.id)
+            ).all()
+        )
+        == 2
+    )
 
 
 def test_principal_and_above_change_the_year_but_vice_and_teachers_cannot():

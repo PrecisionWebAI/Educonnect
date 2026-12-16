@@ -63,8 +63,8 @@ export default function SchoolScopeRequiredBanner() {
         >
             <p className="font-semibold">Select a school to load students and teachers.</p>
             <p className="text-muted-foreground mt-1">
-                You are signed in as a platform admin. Choose the school whose data
-                you want to work on.
+                You are signed in as a platform admin. Choose the school whose data you want to work
+                on.
             </p>
             <div className="mt-3 max-w-sm">
                 <Select

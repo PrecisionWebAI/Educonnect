@@ -136,7 +136,9 @@ class ClassAttendanceAccessBase(SQLModel):
     note: str | None = None
 
 
-class ClassAttendanceAccess(ClassAttendanceAccessBase, TenantMixin, UUIDMixin, table=True):
+class ClassAttendanceAccess(
+    ClassAttendanceAccessBase, TenantMixin, UUIDMixin, table=True
+):
     """`UNIQUE(school, classroom, date)` - one person takes a class's attendance per day.
 
     It grants **one thing only**: opening that class-section and saving its register for that

@@ -78,9 +78,13 @@ def _status(raw: str | None) -> str:
     return "Active"
 
 
-def pick_year(session: Session, name: str | None) -> tuple[AcademicYear | None, list[str]]:
+def pick_year(
+    session: Session, name: str | None
+) -> tuple[AcademicYear | None, list[str]]:
     years = list(
-        session.exec(select(AcademicYear).order_by(AcademicYear.start_date.desc())).all()
+        session.exec(
+            select(AcademicYear).order_by(AcademicYear.start_date.desc())
+        ).all()
     )
     names = [year.name for year in years]
     if not years:
@@ -93,7 +97,9 @@ def pick_year(session: Session, name: str | None) -> tuple[AcademicYear | None, 
     return current or years[0], names
 
 
-def roster(session: Session, year_name: str | None, today: date | None = None) -> RosterRead:
+def roster(
+    session: Session, year_name: str | None, today: date | None = None
+) -> RosterRead:
     today = today or date.today()
     year, names = pick_year(session, year_name)
     if year is None:
@@ -135,23 +141,30 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
     for enrollment, student in enrolled:
         status = _status(enrollment.status)
         joined = None
-        if enrollment.promotion_status == PROMOTION_NEW_ADMISSION and enrollment.joined_on:
+        if (
+            enrollment.promotion_status == PROMOTION_NEW_ADMISSION
+            and enrollment.joined_on
+        ):
             idx = _month_index(enrollment.joined_on, start)
             joined = idx if 0 <= idx < 12 else None
         left = None
         if status != "Active":
-            idx = _month_index(enrollment.left_on, start) if enrollment.left_on else elapsed - 1
+            idx = (
+                _month_index(enrollment.left_on, start)
+                if enrollment.left_on
+                else elapsed - 1
+            )
             left = max(1, min(11, idx))
-        facts[student.id] = dict(
-            id=str(student.id),
-            name=student.full_name or student.student_first_name or "Student",
-            admissionNo=student.admission_number or "",
-            room=str(enrollment.classroom_id),
-            gender=_gender(student.gender),
-            status=status,
-            joinedMonth=joined,
-            leftMonth=left,
-        )
+        facts[student.id] = {
+            "id": str(student.id),
+            "name": student.full_name or student.student_first_name or "Student",
+            "admissionNo": student.admission_number or "",
+            "room": str(enrollment.classroom_id),
+            "gender": _gender(student.gender),
+            "status": status,
+            "joinedMonth": joined,
+            "leftMonth": left,
+        }
     if not facts:
         for student in session.exec(
             select(Student).where(Student.classroom_id.is_not(None))
@@ -162,22 +175,24 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
                 status = "Left"
                 idx = _month_index(student.left_on, start)
                 left = max(1, min(11, idx)) if 0 <= idx < 12 else None
-            facts[student.id] = dict(
-                id=str(student.id),
-                name=student.full_name or student.student_first_name or "Student",
-                admissionNo=student.admission_number or "",
-                room=str(student.classroom_id),
-                gender=_gender(student.gender),
-                status=status,
-                joinedMonth=None,
-                leftMonth=left,
-            )
+            facts[student.id] = {
+                "id": str(student.id),
+                "name": student.full_name or student.student_first_name or "Student",
+                "admissionNo": student.admission_number or "",
+                "room": str(student.classroom_id),
+                "gender": _gender(student.gender),
+                "status": status,
+                "joinedMonth": None,
+                "leftMonth": left,
+            }
 
     # ---- attendance per student per month ------------------------------------------------
     attendance: dict = defaultdict(lambda: [None] * 12)
     present = case(
         (
-            AttendanceRecord.status.in_([AttendanceStatus.present, AttendanceStatus.half_day]),
+            AttendanceRecord.status.in_(
+                [AttendanceStatus.present, AttendanceStatus.half_day]
+            ),
             1,
         ),
         else_=0,
@@ -205,7 +220,11 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
     # ---- marks: share of marks scored, over this year's exams ----------------------------
     marks: dict = {}
     for student_id, got, out_of in session.exec(
-        select(Mark.student_id, func.sum(Mark.marks_obtained), func.sum(ExamPaper.max_marks))
+        select(
+            Mark.student_id,
+            func.sum(Mark.marks_obtained),
+            func.sum(ExamPaper.max_marks),
+        )
         .join(ExamPaper, ExamPaper.id == Mark.exam_paper_id)
         .join(Exam, Exam.id == ExamPaper.exam_id)
         .where(
@@ -228,17 +247,18 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
             FeeStructure.amount,
         ).where(
             FeeStructure.status == "Active",
-            (FeeStructure.academic_year_id == year.id) | FeeStructure.academic_year_id.is_(None),
+            (FeeStructure.academic_year_id == year.id)
+            | FeeStructure.academic_year_id.is_(None),
         )
     ).all():
         slot = heads[(str(class_id), name)]
         amount = float(amount or 0)
         for month in range(elapsed):
-            if frequency == "monthly":
-                slot[month] += amount
-            elif frequency == "term" and month % 4 == 0:
-                slot[month] += amount
-            elif frequency in ("yearly", "one_time") and month == 0:
+            if (
+                frequency == "monthly"
+                or (frequency == "term" and month % 4 == 0)
+                or (frequency in ("yearly", "one_time") and month == 0)
+            ):
                 slot[month] += amount
     fee_heads = [
         FeeHead(classId=class_id, feeType=name, monthly=[round(v, 2) for v in monthly])
@@ -280,7 +300,9 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
     students = [
         StudentFacts(
             **fact,
-            attendance=list(attendance[student_id]) if student_id in attendance else [None] * 12,
+            attendance=list(attendance[student_id])
+            if student_id in attendance
+            else [None] * 12,
             marks=marks.get(student_id),
             paid=paid.get(student_id, []),
         )
@@ -297,7 +319,9 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
             ClassroomSubject.classroom_id,
             ClassroomSubject.name,
         )
-        .join(ClassroomSubject, ClassroomSubject.id == SubjectTeacher.classroom_subject_id)
+        .join(
+            ClassroomSubject, ClassroomSubject.id == SubjectTeacher.classroom_subject_id
+        )
         .join(Employee, Employee.id == SubjectTeacher.teacher_id)
         .join(User, User.id == Employee.user_id)
         .where(
@@ -307,12 +331,16 @@ def roster(session: Session, year_name: str | None, today: date | None = None) -
     ).all():
         teachers[str(teacher_id)] = name or "Teacher"
         assignments.append(
-            AssignmentInfo(room=str(room_id), subject=subject, teacherId=str(teacher_id))
+            AssignmentInfo(
+                room=str(room_id), subject=subject, teacherId=str(teacher_id)
+            )
         )
 
     # ---- staff: attendance per month and the monthly payroll -----------------------------
     staff_present: list[float | None] = [None] * 12
-    staff_got = case((StaffAttendanceRecord.status.in_(["present", "half_day"]), 1), else_=0)
+    staff_got = case(
+        (StaffAttendanceRecord.status.in_(["present", "half_day"]), 1), else_=0
+    )
     for y, m, total, got in session.exec(
         select(
             extract("year", StaffAttendanceRecord.date),

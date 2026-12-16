@@ -19,7 +19,6 @@ What these scenarios pin (see `plan/service.py`, `plan/marks_text.py`):
 Runs under pytest.
 """
 
-from tests.exam_helpers import publish
 from datetime import date
 from decimal import Decimal
 
@@ -29,11 +28,11 @@ from sqlmodel import select
 
 from app.domains.academic.classroom.exams.models import (
     Exam,
+    ExamPaper,
     GradeScale,
     Mark,
     MarksAudit,
 )
-from app.domains.academic.classroom.exams.models import ExamPaper
 from app.domains.academic.classroom.exams.plan import class_test, school_exam, service
 from app.domains.academic.classroom.exams.plan.schemas import (
     ClassTestCreateIn,
@@ -47,6 +46,7 @@ from app.domains.academic.classroom.students.models import Enrollment
 from app.domains.admin.settings import values as setting_values
 from app.domains.auth.models import UserRole
 from app.domains.main.notifications.models import Notification
+from tests.exam_helpers import publish
 from tests.test_classroom_exams import _role, _student, _teacher
 from tests.test_exam_class_test import heard, world
 
@@ -57,12 +57,12 @@ DAY = date(2026, 12, 5)
 
 
 def make_test(session, data, user=None, **over):
-    base = dict(
-        classroom_subject_id=data["maths"].id,
-        section_ids=[data["room"].id],
-        exam_date=DAY,
-        total_marks=Decimal("50"),
-    )
+    base = {
+        "classroom_subject_id": data["maths"].id,
+        "section_ids": [data["room"].id],
+        "exam_date": DAY,
+        "total_marks": Decimal("50"),
+    }
     base.update(over)
     exam = class_test.create_class_test(
         session, ClassTestCreateIn(**base), user or data["meera"]
@@ -93,14 +93,13 @@ def row_of(rows, student):
 
 
 def told(session, event, user_id):
-    return [
-        n
-        for n in session.exec(
+    return list(
+        session.exec(
             select(Notification).where(
                 Notification.event_type == event, Notification.user_id == user_id
             )
         ).all()
-    ]
+    )
 
 
 # ------------------------------------------------------------------- the sheet
@@ -146,9 +145,7 @@ def test_zero_is_a_score_and_a_fail_not_an_absence():
 
 def test_a_grade_based_pass_line_passes_at_the_grades_own_percentage():
     session, data = world()
-    paper = make_test(
-        session, data, pass_mode="grade", passing_grade="D"
-    ).papers[0]
+    paper = make_test(session, data, pass_mode="grade", passing_grade="D").papers[0]
     rows = save(
         session,
         paper.id,
@@ -165,7 +162,9 @@ def test_a_paper_keeps_its_own_ladder_when_the_schools_changes_later():
     session.add(GradeScale(min_percent=Decimal("0"), grade="Z"))
     session.commit()
     rows = save(session, paper.id, [entry(data["aarav"], 45)], data["meera"]).rows
-    assert row_of(rows, data["aarav"]).grade == "A1", "judged by the ladder it was set with"
+    assert row_of(rows, data["aarav"]).grade == "A1", (
+        "judged by the ladder it was set with"
+    )
 
 
 def test_the_paper_read_carries_its_ladder_for_a_live_grade_on_screen():
@@ -307,17 +306,25 @@ def test_a_paper_cannot_be_published_while_a_child_has_no_mark_and_is_not_absent
     with pytest.raises(HTTPException) as caught:
         service.publish_paper(session, paper.id, data["meera"])
     assert caught.value.status_code == 422
-    assert "no marks yet" in caught.value.detail and "kabir singh" in caught.value.detail
+    assert (
+        "no marks yet" in caught.value.detail and "kabir singh" in caught.value.detail
+    )
     assert heard(session, service.EVENT_EXAM_PUBLISHED) == [], "nobody was told"
 
     # saving a partial sheet is always allowed; once the rest is in, it publishes
     save(
         session,
         paper.id,
-        [entry(data["kabir"], 10), entry(data["ishaan"], absent=True), entry(data["dev"], 0)],
+        [
+            entry(data["kabir"], 10),
+            entry(data["ishaan"], absent=True),
+            entry(data["dev"], 0),
+        ],
         data["meera"],
     )
-    assert service.publish_paper(session, paper.id, data["meera"]).published_at is not None
+    assert (
+        service.publish_paper(session, paper.id, data["meera"]).published_at is not None
+    )
 
 
 def test_the_message_follows_the_schools_display_mode():
@@ -329,11 +336,15 @@ def test_the_message_follows_the_schools_display_mode():
     body = told(session, service.EVENT_EXAM_PUBLISHED, data["aarav_parent"].id)[0].body
     assert "Grade A1" in body and "45/50" not in body
 
-    paper2 = make_test(session, data, exam_date=date(2026, 12, 9), confirm_duplicate=True).papers[0]
+    paper2 = make_test(
+        session, data, exam_date=date(2026, 12, 9), confirm_duplicate=True
+    ).papers[0]
     setting_values.set_value(session, "exam.display_mode", "marks")
     save(session, paper2.id, [entry(data["aarav"], 45)], data["meera"])
     publish(session, paper2.id, data["meera"])
-    latest = told(session, service.EVENT_EXAM_PUBLISHED, data["aarav_parent"].id)[-1].body
+    latest = told(session, service.EVENT_EXAM_PUBLISHED, data["aarav_parent"].id)[
+        -1
+    ].body
     assert "45/50" in latest and "Grade" not in latest
 
 
@@ -360,7 +371,9 @@ def test_a_correction_says_what_changed_and_leaves_a_trail():
     assert row.marks_obtained == Decimal("10.00") and row.passed is False
     assert row.changed_after_publish is True
 
-    body = told(session, service.EVENT_EXAM_MARK_CHANGED, data["aarav_parent"].id)[0].body
+    body = told(session, service.EVENT_EXAM_MARK_CHANGED, data["aarav_parent"].id)[
+        0
+    ].body
     assert "changed from 45/50 (90%)" in body and "to 10/50 (20%)" in body
 
     trail = service.mark_history(session, paper.id, data["meera"])
@@ -388,17 +401,25 @@ def test_a_correction_to_the_same_mark_is_refused_and_a_draft_is_not_corrected()
     paper = published_test(session, data)
     with pytest.raises(HTTPException) as same:
         service.change_mark(
-            session, paper.id, data["aarav"].id,
-            MarkChangeIn(marks_obtained=Decimal("45")), data["meera"],
+            session,
+            paper.id,
+            data["aarav"].id,
+            MarkChangeIn(marks_obtained=Decimal("45")),
+            data["meera"],
         )
     assert same.value.status_code == 409
 
-    draft = make_test(session, data, exam_date=date(2026, 12, 9), confirm_duplicate=True).papers[0]
+    draft = make_test(
+        session, data, exam_date=date(2026, 12, 9), confirm_duplicate=True
+    ).papers[0]
     save(session, draft.id, [entry(data["aarav"], 10)], data["meera"])
     with pytest.raises(HTTPException) as early:
         service.change_mark(
-            session, draft.id, data["aarav"].id,
-            MarkChangeIn(marks_obtained=Decimal("12")), data["meera"],
+            session,
+            draft.id,
+            data["aarav"].id,
+            MarkChangeIn(marks_obtained=Decimal("12")),
+            data["meera"],
         )
     assert early.value.status_code == 409
 
@@ -445,12 +466,16 @@ def test_the_grade_column_can_be_na_auto_or_manual_and_manual_needs_a_grade_for_
 
     # auto: the ladder decides; na: no grade at all
     out = service.save_marks(
-        session, paper.id, MarksSaveIn(entries=[entry(data["aarav"], 45)], grade_mode="na"),
+        session,
+        paper.id,
+        MarksSaveIn(entries=[entry(data["aarav"], 45)], grade_mode="na"),
         data["meera"],
     )
     assert row_of(out.rows, data["aarav"]).grade is None
     out = service.save_marks(
-        session, paper.id, MarksSaveIn(entries=[entry(data["aarav"], 45)], grade_mode="auto"),
+        session,
+        paper.id,
+        MarksSaveIn(entries=[entry(data["aarav"], 45)], grade_mode="auto"),
         data["meera"],
     )
     assert row_of(out.rows, data["aarav"]).grade == "A1"
@@ -458,15 +483,22 @@ def test_the_grade_column_can_be_na_auto_or_manual_and_manual_needs_a_grade_for_
     # manual: a scored child cannot be saved without a grade; an absent one needs none
     with pytest.raises(HTTPException) as caught:
         service.save_marks(
-            session, paper.id, MarksSaveIn(entries=[entry(data["aarav"], 45)], grade_mode="manual"),
+            session,
+            paper.id,
+            MarksSaveIn(entries=[entry(data["aarav"], 45)], grade_mode="manual"),
             data["meera"],
         )
     assert caught.value.status_code == 422 and "Enter a grade" in caught.value.detail
     session.rollback()
-    given = MarkEntryIn(student_id=data["aarav"].id, marks_obtained=Decimal("45"), grade="EX")
+    given = MarkEntryIn(
+        student_id=data["aarav"].id, marks_obtained=Decimal("45"), grade="EX"
+    )
     out = service.save_marks(
-        session, paper.id,
-        MarksSaveIn(entries=[given, entry(data["kabir"], absent=True)], grade_mode="manual"),
+        session,
+        paper.id,
+        MarksSaveIn(
+            entries=[given, entry(data["kabir"], absent=True)], grade_mode="manual"
+        ),
         data["meera"],
     )
     assert row_of(out.rows, data["aarav"]).grade == "EX"
@@ -474,27 +506,46 @@ def test_the_grade_column_can_be_na_auto_or_manual_and_manual_needs_a_grade_for_
 
     # a wrong mode is refused
     with pytest.raises(HTTPException):
-        service.save_marks(session, paper.id, MarksSaveIn(entries=[], grade_mode="weird"), data["meera"])
+        service.save_marks(
+            session,
+            paper.id,
+            MarksSaveIn(entries=[], grade_mode="weird"),
+            data["meera"],
+        )
 
 
 def test_the_grade_column_can_be_changed_after_publishing_manual_needs_every_grade():
-    from app.domains.academic.classroom.exams.plan.schemas import GradeEntryIn, GradeModeIn
+    from app.domains.academic.classroom.exams.plan.schemas import (
+        GradeEntryIn,
+        GradeModeIn,
+    )
 
     session, data = world()
     paper = make_test(session, data).papers[0]
-    save(session, paper.id, [entry(data["aarav"], 45), entry(data["kabir"], 20)], data["meera"])
+    save(
+        session,
+        paper.id,
+        [entry(data["aarav"], 45), entry(data["kabir"], 20)],
+        data["meera"],
+    )
 
     # before publishing, Manual needs a grade for every scored child
     with pytest.raises(HTTPException) as caught:
-        service.set_grade_mode(session, paper.id, GradeModeIn(grade_mode="manual"), data["meera"])
+        service.set_grade_mode(
+            session, paper.id, GradeModeIn(grade_mode="manual"), data["meera"]
+        )
     assert caught.value.status_code == 422 and "Enter a grade" in caught.value.detail
     session.rollback()
 
     publish(session, paper.id, data["meera"])
     # after publishing: NA <-> Auto at once
-    rows = service.set_grade_mode(session, paper.id, GradeModeIn(grade_mode="auto"), data["meera"])
+    rows = service.set_grade_mode(
+        session, paper.id, GradeModeIn(grade_mode="auto"), data["meera"]
+    )
     assert row_of(rows, data["aarav"]).grade == "A1"
-    rows = service.set_grade_mode(session, paper.id, GradeModeIn(grade_mode="na"), data["meera"])
+    rows = service.set_grade_mode(
+        session, paper.id, GradeModeIn(grade_mode="na"), data["meera"]
+    )
     assert row_of(rows, data["aarav"]).grade is None
 
     # Manual after publishing needs every scored child's grade, like before it
@@ -538,11 +589,12 @@ def test_the_grade_column_can_be_changed_after_publishing_manual_needs_every_gra
 
     # a stranger cannot
     with pytest.raises(HTTPException):
-        service.set_grade_mode(session, paper.id, GradeModeIn(grade_mode="auto"), data["aarav_parent"])
+        service.set_grade_mode(
+            session, paper.id, GradeModeIn(grade_mode="auto"), data["aarav_parent"]
+        )
 
 
 def test_a_manual_grade_follows_the_same_rule_as_a_custom_passing_grade():
-    from app.domains.academic.classroom.exams.plan.schemas import GradeEntryIn, GradeModeIn
 
     session, data = world()
     paper = make_test(session, data).papers[0]
@@ -552,18 +604,33 @@ def test_a_manual_grade_follows_the_same_rule_as_a_custom_passing_grade():
                 session,
                 paper.id,
                 MarksSaveIn(
-                    entries=[MarkEntryIn(student_id=data["aarav"].id, marks_obtained=Decimal("45"), grade=bad)],
+                    entries=[
+                        MarkEntryIn(
+                            student_id=data["aarav"].id,
+                            marks_obtained=Decimal("45"),
+                            grade=bad,
+                        )
+                    ],
                     grade_mode="manual",
                 ),
                 data["meera"],
             )
-        assert caught.value.status_code == 422 and "capital letter first" in caught.value.detail
+        assert (
+            caught.value.status_code == 422
+            and "capital letter first" in caught.value.detail
+        )
         session.rollback()
     out = service.save_marks(
         session,
         paper.id,
         MarksSaveIn(
-            entries=[MarkEntryIn(student_id=data["aarav"].id, marks_obtained=Decimal("45"), grade="b2")],
+            entries=[
+                MarkEntryIn(
+                    student_id=data["aarav"].id,
+                    marks_obtained=Decimal("45"),
+                    grade="b2",
+                )
+            ],
             grade_mode="manual",
         ),
         data["meera"],

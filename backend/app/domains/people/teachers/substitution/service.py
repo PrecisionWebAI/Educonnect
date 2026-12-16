@@ -303,11 +303,15 @@ def board(session: Session, on_date: date, user: User | None) -> SubstitutionBoa
     # needs somebody to take its attendance. The "same teacher" choice is whoever already
     # covers one of its periods. A class teacher comes first when both are away.
     all_labels = {**room_labels, **class_labels}
-    accesses = {row.classroom_id: row for row in repository.accesses_on(session, on_date)}
+    accesses = {
+        row.classroom_id: row for row in repository.accesses_on(session, on_date)
+    }
     delegate_names = employee_names(
         session, [row.delegate_employee_id for row in accesses.values()]
     )
-    behalf: dict[UUID, tuple[UUID, bool]] = {}  # room -> (away teacher, is class teacher)
+    behalf: dict[
+        UUID, tuple[UUID, bool]
+    ] = {}  # room -> (away teacher, is class teacher)
     for employee_id in absent_ids:
         for room_id in rooms_of.get(employee_id, []):
             behalf[room_id] = (employee_id, True)
@@ -768,7 +772,9 @@ def remove(
 # --- who takes a class's attendance while its class teacher is away -----------
 
 
-def _write_access_read(session: Session, row: ClassAttendanceAccess) -> ClassAttendanceAccessRead:
+def _write_access_read(
+    session: Session, row: ClassAttendanceAccess
+) -> ClassAttendanceAccessRead:
     labels_by_room = classroom_labels.labels_by_section(session, [row.classroom_id])
     names = employee_names(session, [row.delegate_employee_id])
     return _access_read(
@@ -798,7 +804,9 @@ def set_attendance_access(
     if room is None:
         raise HTTPException(status_code=404, detail="Class-section not found")
     context = engine.build_context(session, payload.on_date)
-    stored = {row.employee_id for row in repository.requests_on(session, payload.on_date)}
+    stored = {
+        row.employee_id for row in repository.requests_on(session, payload.on_date)
+    }
     away_ids = set(context.on_leave) | context.register_absent | stored
     class_teacher_id = current_class_teacher_id(session, room.id)
     if class_teacher_id is not None and class_teacher_id in away_ids:
@@ -1013,9 +1021,7 @@ def remove_attendance_access(
         session,
         user_id=delegate.user_id if delegate is not None else None,
         title="Class attendance withdrawn",
-        body=(
-            f"You are no longer to take {room_label} attendance on {row.on_date}."
-        ),
+        body=(f"You are no longer to take {room_label} attendance on {row.on_date}."),
         event=events.EVENT_SUBSTITUTION_WITHDRAWN,
         dedupe_key=f"attendance-access:{row.id}:withdrawn",
     )

@@ -34,9 +34,9 @@ from app.domains.academic.classroom.academics.models import Classroom
 from app.domains.academic.classroom.course.models import COURSE_ACTIVE, ClassroomSubject
 from app.domains.academic.classroom.exams.models import (
     SCHOOL_EXAM_TYPES,
-    ExamType,
     Exam,
     ExamPaper,
+    ExamType,
     Mark,
 )
 from app.domains.academic.classroom.labels import labels_by_section
@@ -44,16 +44,16 @@ from app.domains.academic.classroom.repository import get_active_teacher_options
 
 from . import marking, people
 from .class_test import (
-    _duplicates,
-    _refuse_duplicates,
-    _grade_mode,
     _apply_line,
     _clean_note,
     _day,
+    _duplicates,
     _families,
     _figure,
+    _grade_mode,
     _pass_line,
     _pretty,
+    _refuse_duplicates,
     _tell,
 )
 from .schemas import (
@@ -123,7 +123,9 @@ def _check_picked_taker(session: Session, taken_by: UUID | None) -> None:
     if taken_by is not None and taken_by not in {
         row[0] for row in get_active_teacher_options(session)
     }:
-        raise HTTPException(status_code=422, detail="Pick a teacher who is teaching now.")
+        raise HTTPException(
+            status_code=422, detail="Pick a teacher who is teaching now."
+        )
 
 
 def _may_write_syllabus(
@@ -157,9 +159,7 @@ def _type_and_name(exam_type: str | None, custom_name: str | None) -> tuple[str,
     if kind == ExamType.custom:
         name = " ".join((custom_name or "").split())
         if not name:
-            raise HTTPException(
-                status_code=422, detail="Type the name of this exam."
-            )
+            raise HTTPException(status_code=422, detail="Type the name of this exam.")
         if len(name) > 80:
             raise HTTPException(
                 status_code=422, detail="The exam name can be at most 80 characters."
@@ -261,7 +261,7 @@ def _start_sheet(session: Session, payload: SchoolExamCreateIn, user) -> Exam:
     year_id = payload.academic_year_id or pairs[0][1].academic_year_id
     _refuse_twin(session, room.id, year_id, kind, name)
     lines = [_line_for(session, row) for row, _ in pairs]
-    for row, course in pairs:
+    for row, _course in pairs:
         _check_picked_taker(session, row.taken_by_employee_id)
     if not payload.confirm_duplicate:
         found = []
@@ -322,15 +322,19 @@ def _rows_for_section(
     return rows
 
 
-def create_school_exam(
-    session: Session, payload: SchoolExamCreateIn, user
-) -> ExamRead:
+def create_school_exam(session: Session, payload: SchoolExamCreateIn, user) -> ExamRead:
     """Set a section's date sheet - a **draft** nobody outside the school can see yet.
 
     With `section_ids` the same sheet is made for each of those sections of the class too
     (all or none: one section failing leaves nothing behind)."""
-    first = _start_sheet(session, payload.model_copy(update={"section_ids": None}), user)
-    others = [sid for sid in dict.fromkeys(payload.section_ids or []) if sid != payload.classroom_id]
+    first = _start_sheet(
+        session, payload.model_copy(update={"section_ids": None}), user
+    )
+    others = [
+        sid
+        for sid in dict.fromkeys(payload.section_ids or [])
+        if sid != payload.classroom_id
+    ]
     if others:
         room = _room_or_404(session, payload.classroom_id)
         anchor_pairs = _check_rows(session, room, payload.rows)
@@ -342,7 +346,9 @@ def create_school_exam(
                     status_code=422,
                     detail="All sections of one date sheet must belong to the same class.",
                 )
-            rows = _rows_for_section(session, other, anchor_pairs, labels.get(sid, "That section"))
+            rows = _rows_for_section(
+                session, other, anchor_pairs, labels.get(sid, "That section")
+            )
             _start_sheet(
                 session,
                 payload.model_copy(
@@ -374,7 +380,9 @@ def sections_of_class(session: Session, classroom_id: UUID) -> list[SectionChoic
     return sorted(
         (
             SectionChoiceRead(
-                classroom_id=r.id, label=labels.get(r.id, ""), subjects=sorted(names[r.id])
+                classroom_id=r.id,
+                label=labels.get(r.id, ""),
+                subjects=sorted(names[r.id]),
             )
             for r in rooms
         ),
@@ -407,7 +415,12 @@ def update_school_exam(
         )
         if (kind, name) != (exam.exam_type, exam.name):
             _refuse_twin(
-                session, exam.classroom_id, exam.academic_year_id, kind, name, exclude=exam.id
+                session,
+                exam.classroom_id,
+                exam.academic_year_id,
+                kind,
+                name,
+                exclude=exam.id,
             )
             changes.append(f"exam is now {name}")
             exam.exam_type, exam.name = kind, name
@@ -420,12 +433,16 @@ def update_school_exam(
         exam.family_note = note
 
     # --- the rows
-    papers = list(session.exec(select(ExamPaper).where(ExamPaper.exam_id == exam.id)).all())
+    papers = list(
+        session.exec(select(ExamPaper).where(ExamPaper.exam_id == exam.id)).all()
+    )
     if payload.rows is not None:
         room = _room_or_404(session, exam.classroom_id)
         pairs = _check_rows(session, room, payload.rows)
         if not payload.confirm_duplicate:
-            held_dates = {paper.classroom_subject_id: paper.exam_date for paper in papers}
+            held_dates = {
+                paper.classroom_subject_id: paper.exam_date for paper in papers
+            }
             found = []
             for row, course in pairs:
                 if held_dates.get(course.id) != row.exam_date:
@@ -442,7 +459,9 @@ def update_school_exam(
             if paper.classroom_subject_id in keep:
                 continue
             course = _course_or_404(session, paper.classroom_subject_id)
-            if session.exec(select(Mark.id).where(Mark.exam_paper_id == paper.id)).first():
+            if session.exec(
+                select(Mark.id).where(Mark.exam_paper_id == paper.id)
+            ).first():
                 raise HTTPException(
                     status_code=409,
                     detail=(
@@ -470,11 +489,14 @@ def update_school_exam(
                 changes.append(f"{names[course.id]} added ({_day(row.exam_date)})")
                 continue
             old_total = Decimal(str(paper.max_marks))
-            if total != old_total and session.exec(
-                select(func.count())
-                .select_from(Mark)
-                .where(Mark.exam_paper_id == paper.id, Mark.marks_obtained > total)
-            ).one():
+            if (
+                total != old_total
+                and session.exec(
+                    select(func.count())
+                    .select_from(Mark)
+                    .where(Mark.exam_paper_id == paper.id, Mark.marks_obtained > total)
+                ).one()
+            ):
                 raise HTTPException(
                     status_code=422,
                     detail=(
@@ -483,7 +505,9 @@ def update_school_exam(
                     ),
                 )
             line = _line_for(
-                session, row, ladder=marking.ladder_from_json(paper.grading_scale) or None
+                session,
+                row,
+                ladder=marking.ladder_from_json(paper.grading_scale) or None,
             )
             old_line = (paper.pass_mode, paper.passing_marks, paper.passing_grade)
             if row.exam_date != paper.exam_date:
@@ -645,7 +669,11 @@ def archive_school_exam(
     is told: marks, results and the trail stay exactly as they were."""
     exam = _school_exam_or_404(session, exam_id)
     _require_date_sheet(session, user, exam.classroom_id)
-    if archive and exam.datesheet_published_at is not None and exam.status != "cancelled":
+    if (
+        archive
+        and exam.datesheet_published_at is not None
+        and exam.status != "cancelled"
+    ):
         raise HTTPException(
             status_code=409,
             detail="This date sheet is published. Cancel it first; then it can be archived.",
@@ -670,12 +698,18 @@ def delete_school_exam(session: Session, exam_id: UUID, user) -> None:
             status_code=409,
             detail="This date sheet is published and cannot be deleted.",
         )
-    papers = list(session.exec(select(ExamPaper).where(ExamPaper.exam_id == exam.id)).all())
-    if papers and session.exec(
-        select(Mark.id).where(Mark.exam_paper_id.in_([p.id for p in papers]))
-    ).first():
+    papers = list(
+        session.exec(select(ExamPaper).where(ExamPaper.exam_id == exam.id)).all()
+    )
+    if (
+        papers
+        and session.exec(
+            select(Mark.id).where(Mark.exam_paper_id.in_([p.id for p in papers]))
+        ).first()
+    ):
         raise HTTPException(
-            status_code=409, detail="Marks are already entered, so it cannot be deleted."
+            status_code=409,
+            detail="Marks are already entered, so it cannot be deleted.",
         )
     for paper in papers:
         session.delete(paper)
@@ -696,7 +730,11 @@ def _syllabus_target(
 
 
 def _syllabus_read(
-    session: Session, paper: ExamPaper, exam: Exam, course: ClassroomSubject, can_edit: bool
+    session: Session,
+    paper: ExamPaper,
+    exam: Exam,
+    course: ClassroomSubject,
+    can_edit: bool,
 ) -> SyllabusRead:
     return SyllabusRead(
         paper_id=paper.id,
@@ -720,13 +758,11 @@ def get_syllabus(session: Session, paper_id: UUID, user) -> SyllabusRead:
     """
     paper, exam, course = _syllabus_target(session, paper_id)
     writer = _may_write_syllabus(session, user, course, paper)
-    if not writer:
-        if (
-            exam.exam_type != "class_test" and exam.datesheet_published_at is None
-        ) or exam.id not in _visible_exam_ids(
-            session, user, [exam]
-        ):
-            raise HTTPException(status_code=404, detail="Syllabus not found")
+    if not writer and (
+        (exam.exam_type != "class_test" and exam.datesheet_published_at is None)
+        or exam.id not in _visible_exam_ids(session, user, [exam])
+    ):
+        raise HTTPException(status_code=404, detail="Syllabus not found")
     return _syllabus_read(session, paper, exam, course, writer)
 
 
@@ -766,7 +802,9 @@ def set_syllabus(
     session.add(paper)
     session.commit()
     session.refresh(paper)
-    if changed and (exam.exam_type == "class_test" or exam.datesheet_published_at is not None):
+    if changed and (
+        exam.exam_type == "class_test" or exam.datesheet_published_at is not None
+    ):
         subject = _pretty(course.name)
         _tell(
             session,

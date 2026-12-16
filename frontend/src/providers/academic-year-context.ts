@@ -19,9 +19,7 @@ export interface AcademicYearContextValue {
     refresh: () => Promise<void>;
 }
 
-export const AcademicYearContext = createContext<AcademicYearContextValue | null>(
-    null,
-);
+export const AcademicYearContext = createContext<AcademicYearContextValue | null>(null);
 
 export function useAcademicYear(): AcademicYearContextValue {
     const context = useContext(AcademicYearContext);

@@ -154,10 +154,7 @@ def set_weekly_off_days(
     quietly wipe the Saturday rules.
     """
     clean = sorted({int(day) for day in days if 0 <= int(day) <= 6})
-    if nth is None:
-        rules = nth_off_days(session)
-    else:
-        rules = parse_nth_off(",".join(nth))
+    rules = nth_off_days(session) if nth is None else parse_nth_off(",".join(nth))
     tokens = [str(day) for day in clean] + nth_off_tokens(rules)
     setting_values.set_value(session, KEY_WEEKLY_OFF, ",".join(tokens))
     return set(clean)

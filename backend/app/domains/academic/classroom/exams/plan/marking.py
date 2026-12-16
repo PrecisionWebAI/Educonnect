@@ -172,7 +172,9 @@ def with_custom_grade(
     if min_percent_of(ladder, grade) is not None:
         return list(ladder)
     grade = custom_grade_name(grade)
-    if min_percent is None or (isinstance(min_percent, str) and not min_percent.strip()):
+    if min_percent is None or (
+        isinstance(min_percent, str) and not min_percent.strip()
+    ):
         raise MarkingError(
             f"'{grade.strip()}' is not in the grading scale - give the percentage it "
             "starts at."

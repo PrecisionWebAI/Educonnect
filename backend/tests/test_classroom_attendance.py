@@ -658,7 +658,9 @@ def check_the_month_fraction_follows_the_day_on_screen(session: Session) -> None
         session, room.id, until=WED, month=WED, today=WED
     )
     row = {item.student_id: item for item in waiting.rows}[aarav.id]
-    assert waiting.month_to_date == TUE, "Wednesday has no register: the cutoff steps back"
+    assert waiting.month_to_date == TUE, (
+        "Wednesday has no register: the cutoff steps back"
+    )
     assert (row.month_present_total, row.month_open_days) == (2, 2)
 
     _save(session, room, WED, {aarav.id: "present"}, user=office)
@@ -668,7 +670,9 @@ def check_the_month_fraction_follows_the_day_on_screen(session: Session) -> None
     )
     row = {item.student_id: item for item in marked.rows}[aarav.id]
     assert marked.month_to_date == WED
-    assert (row.month_present_total, row.month_open_days) == (3, 3), "one day more, in both"
+    assert (row.month_present_total, row.month_open_days) == (3, 3), (
+        "one day more, in both"
+    )
 
 
 def check_an_unsaved_today_is_not_counted(session: Session) -> None:
@@ -735,10 +739,14 @@ def check_a_forgotten_register_day_lowers_the_figure(session: Session) -> None:
     assert (row.present_total, row.open_days, row.percent) == (12, 16, 75.0)
     assert row.month_present_total == 12
     assert row.month_open_days == 14, "the month stops on Tuesday, the last counted day"
-    assert row.month_saved == 12, "twelve registers were taken - two days were forgotten"
+    assert row.month_saved == 12, (
+        "twelve registers were taken - two days were forgotten"
+    )
 
 
-def check_a_child_who_joins_mid_month_divides_by_their_own_days(session: Session) -> None:
+def check_a_child_who_joins_mid_month_divides_by_their_own_days(
+    session: Session,
+) -> None:
     """A later start is not a penalty - in the month as well as in the year."""
     data = seed(session)
     room, aarav, diya, office = (
@@ -858,7 +866,9 @@ def check_a_completed_month_uses_all_its_open_days(session: Session) -> None:
     )
     row = {item.student_id: item for item in summary.rows}[aarav.id]
     assert row.month_present_total == 4
-    assert row.month_open_days == 27, "a completed month divides by all of its open days"
+    assert row.month_open_days == 27, (
+        "a completed month divides by all of its open days"
+    )
     assert row.month_saved == 4, "four registers were taken - the tooltip says so"
 
 

@@ -48,8 +48,8 @@ from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from app.core.text import canonical_phone
-from app.domains.auth.roles import role_codenames
 from app.domains.admin.users.models import User
+from app.domains.auth.roles import role_codenames
 
 #: What a contact already belongs to.
 KIND_LOGIN = "login"
@@ -322,8 +322,8 @@ def allow_ids_for_user(session: Session, user_id: UUID | None) -> dict:
     parent fills the hire form with the number their guardian row already carries, and
     that is not a clash. Somebody **else's** contact still is.
     """
-    from app.domains.people.staff.models import Employee
     from app.domains.academic.classroom.students.models import Guardian
+    from app.domains.people.staff.models import Employee
 
     if user_id is None:
         return {
@@ -513,8 +513,8 @@ def sync_contact(
     was left alone instead, which is the same promise `require_contact_free` makes.
     Never call it for a contact that was refused: fix the form instead.
     """
-    from app.domains.people.staff.models import Employee
     from app.domains.academic.classroom.students.models import Guardian
+    from app.domains.people.staff.models import Employee
 
     email = (email or "").strip().lower() or None
     phone = canonical_phone(phone)
