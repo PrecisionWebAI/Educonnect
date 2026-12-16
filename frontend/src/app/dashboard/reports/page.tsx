@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
-import ReportsPage from "@/components/features/reports/ReportsPage";
+import AnalyticsPage from "@/components/features/analytics/AnalyticsPage";
 
 export default function Page() {
-    return <ReportsPage />;
+    return <AnalyticsPage />;
 }

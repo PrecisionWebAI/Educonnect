@@ -37,6 +37,8 @@ export interface BarChartProps extends React.HTMLAttributes<HTMLDivElement> {
      * value alone (the attendance trend prints the day and "12 of 16 present").
      */
     tooltipRenderer?: (row: Record<string, unknown>) => React.ReactNode;
+    /** Click on a bar: gets that bar's data row. Makes the bars clickable. */
+    onBarClick?: (row: Record<string, unknown>) => void;
 }
 
 const defaultColors = [
@@ -58,6 +60,8 @@ interface CustomTooltipProps {
     label?: string;
     valueFormatter?: (value: number) => string;
     renderer?: (row: Record<string, unknown>) => React.ReactNode;
+    /** Stacked bars skip the segments that are zero, so the tooltip lists only what is in the bar. */
+    hideZero?: boolean;
 }
 
 const CustomTooltip = ({
@@ -66,6 +70,7 @@ const CustomTooltip = ({
     label,
     valueFormatter,
     renderer,
+    hideZero,
 }: CustomTooltipProps) => {
     if (active && payload && payload.length) {
         if (renderer) {
@@ -80,23 +85,25 @@ const CustomTooltip = ({
             <div className="border-border bg-popover rounded-lg border px-4 py-3 shadow-md">
                 <p className="text-foreground mb-2 text-sm font-medium">{label}</p>
                 <div className="flex flex-col gap-1.5">
-                    {payload.map((entry, index: number) => (
-                        <div
-                            key={index}
-                            className="flex items-center justify-between gap-6 text-sm"
-                        >
-                            <div className="flex items-center gap-2">
-                                <span
-                                    className="rounded-px h-2.5 w-2.5 shrink-0"
-                                    style={{ backgroundColor: entry.color }}
-                                />
-                                <span className="text-muted-foreground">{entry.name}</span>
+                    {payload
+                        .filter((entry) => !hideZero || Number(entry.value) !== 0)
+                        .map((entry, index: number) => (
+                            <div
+                                key={index}
+                                className="flex items-center justify-between gap-6 text-sm"
+                            >
+                                <div className="flex items-center gap-2">
+                                    <span
+                                        className="rounded-px h-2.5 w-2.5 shrink-0"
+                                        style={{ backgroundColor: entry.color }}
+                                    />
+                                    <span className="text-muted-foreground">{entry.name}</span>
+                                </div>
+                                <span className="text-foreground font-medium">
+                                    {valueFormatter ? valueFormatter(entry.value) : entry.value}
+                                </span>
                             </div>
-                            <span className="text-foreground font-medium">
-                                {valueFormatter ? valueFormatter(entry.value) : entry.value}
-                            </span>
-                        </div>
-                    ))}
+                        ))}
                 </div>
             </div>
         );
@@ -121,6 +128,7 @@ export const BarChart = React.forwardRef<HTMLDivElement, BarChartProps>(
             showGridLines = true,
             layout = "horizontal",
             tooltipRenderer,
+            onBarClick,
             className,
             ...props
         },
@@ -159,6 +167,7 @@ export const BarChart = React.forwardRef<HTMLDivElement, BarChartProps>(
                             type={layout === "horizontal" ? "number" : "category"}
                             dataKey={layout === "vertical" ? index : undefined}
                             width={yAxisWidth}
+                            interval={layout === "vertical" ? 0 : undefined}
                             tick={{ fill: "var(--muted-foreground)" }}
                             tickLine={false}
                             axisLine={false}
@@ -172,6 +181,7 @@ export const BarChart = React.forwardRef<HTMLDivElement, BarChartProps>(
                                     <CustomTooltip
                                         valueFormatter={valueFormatter}
                                         renderer={tooltipRenderer}
+                                        hideZero={stacked}
                                     />
                                 }
                             />
@@ -202,6 +212,13 @@ export const BarChart = React.forwardRef<HTMLDivElement, BarChartProps>(
                                           : [0, 4, 4, 0]
                                 }
                                 isAnimationActive={showAnimation}
+                                style={onBarClick ? { cursor: "pointer" } : undefined}
+                                onClick={
+                                    onBarClick
+                                        ? (entry: unknown) =>
+                                              onBarClick(entry as Record<string, unknown>)
+                                        : undefined
+                                }
                             >
                                 {cellColors
                                     ? data.map((_, rowIndex) => (

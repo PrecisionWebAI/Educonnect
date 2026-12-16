@@ -165,9 +165,9 @@ export const NAV_GROUPS: NavGroup[] = [
             },
             {
                 to: "/dashboard/reports",
-                label: "Reports & Analytics",
+                label: "Analytics",
                 icon: "trending",
-                permissions: ["reports.read"],
+                permissions: ["analytics.read"],
             },
             {
                 to: "/dashboard/settings",

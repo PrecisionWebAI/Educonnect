@@ -9,7 +9,7 @@ import SchoolCalendar from "./SchoolCalendar";
 // (It used to be its own page under Operations & Insights; `embedded` drops the page title
 // because Leave & Applications already has one.)
 //
-// The page opens with the same three stat tiles Reports & Analytics uses ("Avg data quality /
+// The page opens with the same three stat tiles Analytics uses ("Avg data quality /
 // Need attention / Critical"): **Total holidays**, **Public holidays**, **Vacation days**. Every
 // number comes from the server in one read (`GET /attendance/holidays/summary`), over the
 // school's **current session** - so a card can never disagree with the list beneath it.
